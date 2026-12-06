@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="8問タップで答えるだけ。家計から見た家の予算の目安と、金利が上がったときの月々を1分で診断。登録なし・送信なし">
+<title>家の予算 タップ診断｜8問・約1分</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+/* 家の予算 タップ診断（2026/12/6〜）。1画面1問・タップで次へ。結果は「予算の目安」と「ライフプランのドラフト」。
+   入口（Threadsのプロフィール）→ この診断 → 出口2つ（今すぐ詳しく＝ココナラ／まだ検討中＝公式LINE）。詳しい計算は index.html */
+:root{
+  --paper:#f3f5f9; --card:#ffffff; --ink:#14243a; --ink-2:#4b5b72; --ink-3:#6b788b;
+  --line:#d8dfe9; --accent:#23497f; --accent-soft:#e6edf7; --sun:#e08a24; --sun-soft:#fcebd0;
+  --ok:#1b7442; --ok-bg:#e3f3e9; --warn:#b3261e; --warn-bg:#fbe7e5;
+  --f-body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --f-num:"BIZ UDGothic","Hiragino Sans","Noto Sans JP",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root{
+  --paper:#0f141b; --card:#18202a; --ink:#e7edf5; --ink-2:#aab6c7; --ink-3:#8794a6;
+  --line:#2b3644; --accent:#9cbcf0; --accent-soft:#1e2c40; --sun:#f0a044; --sun-soft:#3a2f1f;
+  --ok:#62c98f; --ok-bg:#16301f; --warn:#ff8f86; --warn-bg:#3a1a18; color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px;min-height:100svh;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{margin:0;line-height:1.35;text-wrap:balance}
+p{margin:0}
+button{font:inherit;cursor:pointer;color:inherit}
+a{color:var(--accent)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:16px;padding:18px 16px;box-shadow:0 1px 0 rgba(20,36,58,.06)}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--accent);font-weight:700}
+.muted{color:var(--ink-3)}
+.small{font-size:13px}
+.tiny{font-size:12px;color:var(--ink-3)}
+
+/* はじめの画面 */
+.hero{display:flex;flex-direction:column;gap:12px;padding-top:12px}
+.hero h1{font-size:30px}
+.hero h1 b{color:var(--sun)}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badges span{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.start{display:block;width:100%;padding:18px;border:0;border-radius:999px;background:var(--sun);color:#1b1205;font-size:19px;font-weight:700;box-shadow:0 6px 0 rgba(160,90,10,.35);transition:transform .08s}
+.start:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(160,90,10,.35)}
+.who{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--ink-2)}
+.who i{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--sun-soft);font-style:normal;font-size:20px}
+.list{margin:0;padding-left:1.2em;color:var(--ink-2);font-size:14px}
+
+/* 質問 */
+.bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar>div{height:100%;background:var(--sun);border-radius:999px;transition:width .3s ease}
+.qhead{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink-3)}
+.qhead b{font-family:var(--f-num);color:var(--ink);font-size:15px}
+.back{border:0;background:none;padding:4px 0;color:var(--ink-3);font-size:13px}
+.q{animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.q h2{font-size:22px;margin:6px 0 4px}
+.q .hint{font-size:13px;color:var(--ink-3);margin-bottom:14px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;padding:16px 16px;border:2px solid var(--line);border-radius:14px;background:var(--card);text-align:left;font-size:17px;font-weight:700;transition:border-color .12s,background .12s,transform .08s}
+.opt:active{transform:scale(.98)}
+.opt.on{border-color:var(--sun);background:var(--sun-soft)}
+.opt .e{flex:none;width:28px;text-align:center;font-size:20px}
+.opt small{display:block;font-size:12px;font-weight:400;color:var(--ink-3)}
+
+/* 結果 */
+.type{text-align:center;padding:22px 16px;border-radius:16px;background:linear-gradient(160deg,var(--accent),#3a6bb0);color:#fff}
+.type .lab{font-size:12px;letter-spacing:.14em;opacity:.85}
+.type .nm{font-size:26px;font-weight:700;margin:4px 0}
+.type .em{font-size:44px;line-height:1}
+.type p{font-size:14px;opacity:.95}
+.big{display:flex;flex-direction:column;gap:4px}
+.big .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.big .row:last-child{border-bottom:0}
+.big .row span{font-size:14px;color:var(--ink-2)}
+.big .row b{font-family:var(--f-num);font-size:26px}
+.big .row b small{font-size:14px;font-weight:400;margin-left:2px}
+.big .row.main b{color:var(--sun);font-size:32px}
+.basis{font-size:12px;color:var(--ink-3);margin-top:6px}
+.rates{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.rates th,.rates td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}
+.rates th:first-child,.rates td:first-child{text-align:left}
+.rates td{font-family:var(--f-num)}
+.rates tr.up td{color:var(--warn)}
+.rentcmp{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:14px}
+.tip{padding:12px 14px;border-radius:12px;background:var(--sun-soft);font-size:14px}
+.tip b{display:block;margin-bottom:2px}
+.draft{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.draft li{padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
+.draft li b{display:block;font-size:14px}
+.draft li span{font-size:13px;color:var(--ink-2)}
+.draft li.lock{background:repeating-linear-gradient(135deg,var(--paper),var(--paper) 6px,var(--card) 6px,var(--card) 12px);color:var(--ink-3)}
+.draft li.lock span{color:var(--ink-3)}
+.draft li.lock b::after{content:"　🔒 未完成";font-weight:400;font-size:12px}
+.draft li.hl{border-color:var(--sun)}
+.cta{display:flex;flex-direction:column;gap:10px}
+.btn{display:block;width:100%;padding:15px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);text-align:center;text-decoration:none;color:var(--ink);font-weight:700;font-size:16px}
+.btn small{display:block;font-weight:400;font-size:12px;color:var(--ink-3)}
+.btn.primary{background:var(--sun);border-color:var(--sun);color:#1b1205}
+.btn.primary small{color:#4a3206}
+.btn.line{border-color:#06c755;color:#06a347}
+.btn.soon{opacity:.55;pointer-events:none}
+.again{border:0;background:none;color:var(--ink-3);font-size:14px;text-decoration:underline;padding:8px}
+.foot{font-size:12px;color:var(--ink-3);display:flex;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+(function(){
+"use strict";
+/* 出口のURL。決まったら入れる（空のあいだはボタンを「準備中」で出す） */
+var COCONALA_URL = "";
+var LINE_URL = "";
+
+var KEY = "house-budget-shindan-v1";
+var Q = [
+  { id:"take", q:"世帯の毎月の手取りは？", hint:"夫婦の合計。給与明細の「差引支給額」。ボーナスは次で聞きます", opts:[
+    ["〜30万円",25,"💴"],["30〜40万円",35,"💴"],["40〜50万円",45,"💴"],["50〜60万円",55,"💴"],["60万円以上",65,"💴"]]},
+  { id:"bonus", q:"ボーナスの手取りは（1年の合計）？", hint:"なければ「なし」でOK", opts:[
+    ["なし",0,"—"],["〜50万円",30,"🎁"],["50〜100万円",75,"🎁"],["100〜150万円",125,"🎁"],["150万円以上",175,"🎁"]]},
+  { id:"rent", q:"今の家賃は？", hint:"共益費・駐車場込み。買った後の月々と比べます", opts:[
+    ["家賃なし（実家・社宅など）",0,"🏡"],["〜8万円",6.5,"🏢"],["8〜11万円",9.5,"🏢"],["11〜14万円",12.5,"🏢"],["14万円以上",15.5,"🏢"]]},
+  { id:"kids", q:"子どもは何人？（予定も含めて）", hint:"教育費のぶん、毎月の返済に回せる額を少し控えめにします", opts:[
+    ["0人",0,"🙂"],["1人",1,"👶"],["2人",2,"👶👶"],["3人以上",3,"👨‍👩‍👧‍👦"]]},
+  { id:"age", q:"ローンを借りる人の年齢は？", hint:"80歳までに返し終わる期間で計算します（最長35年）", opts:[
+    ["〜29歳",27,"🌱"],["30〜34歳",32,"🌿"],["35〜39歳",37,"🌳"],["40〜44歳",42,"🌳"],["45歳以上",47,"🍂"]]},
+  { id:"cash", q:"今の貯金は？", hint:"預金・NISAなどの合計。生活費の半年分は手元に残して計算します", opts:[
+    ["〜100万円",50,"🐷"],["100〜300万円",200,"🐷"],["300〜600万円",450,"🐷"],["600〜1,000万円",800,"🐷"],["1,000万円以上",1200,"🐷"]]},
+  { id:"type", q:"金利のタイプは？", hint:"決めていなくても大丈夫です", opts:[
+    ["変動（今の月々を軽く）","v","🌊"],["固定（ずっと同じ金利で安心）","f","🧱"],["まだ決めていない","u","🤔"]]},
+  { id:"worry", q:"いちばん気になるのは？", hint:"結果のアドバイスが変わります", opts:[
+    ["いくらまでなら大丈夫か","budget","🧮"],["金利が上がったら払えるか","rate","📈"],["教育費と重なっても回るか","edu","🎓"],["夫婦で意見が合わない","couple","👫"]]}
+];
+
+var A = {}, step = -1;
+try { var sv = JSON.parse(localStorage.getItem(KEY) || "null"); if (sv && typeof sv === "object") A = sv; } catch(e) {}
+var $app = document.getElementById("app");
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(A)); } catch(e) {} }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+/* ---- 計算（目安） ---- */
+function PMT(r, m, pv){ if (pv <= 0) return 0; if (r <= 0) return pv / m; return pv * r / (1 - Math.pow(1 + r, -m)); }
+function PV(p, r, m){ if (p <= 0) return 0; if (r <= 0) return p * m; return p * (1 - Math.pow(1 + r, -m)) / r; }
+function r10(v){ return Math.max(0, Math.round(v / 10) * 10); }
+function calc(){
+  var inc = A.take + A.bonus / 12;                       // ボーナス込みの月平均の手取り
+  var keepEdu = A.kids * 1;                              // 子ども1人につき月1万円を教育費に残す
+  var safePay = Math.max(0, inc * 0.20 - keepEdu);       // 安心ライン：手取りの20%
+  var maxPay = Math.max(0, inc * 0.25 - keepEdu);        // 上限の目安：手取りの25%
+  var years = Math.min(35, 80 - A.age);
+  var rate = A.type === "f" ? 2.0 : 1.0;                  // 仮置きの金利（変動・未定 1.0%／固定 2.0%）
+  var m = years * 12, r = rate / 100 / 12;
+  var own = Math.max(0, A.cash - Math.max(100, A.take * 6)); // 生活費の半年分（最低100万）は手元に残す
+  var safeLoan = PV(safePay, r, m), maxLoan = PV(maxPay, r, m);
+  var safeP = (safeLoan + own) / 1.07, maxP = (maxLoan + own) / 1.07; // 諸費用7%込み
+  var rows = [rate, rate + 1, 3].filter(function(x, i, a){ return a.indexOf(x) === i; }).map(function(x){ return [x, PMT(x / 100 / 12, m, safeLoan)]; });
+  return { inc:inc, safePay:safePay, maxPay:maxPay, years:years, rate:rate, own:own, safeLoan:safeLoan, safeP:r10(safeP), maxP:r10(maxP), rows:rows };
+}
+var TYPES = {
+  up:   { em:"🚀", nm:"家賃より上げても回る型", tx:"今の家賃より月々を上げても、安心ラインの中に収まりそうです。上げた分で何をあきらめるかを夫婦で決めておくと、ブレません。" },
+  keep: { em:"⚖️", nm:"家賃キープ型", tx:"今の家賃と同じくらいの月々が安心ライン。管理費・修繕・固定資産税のぶん、実際の住居費は家賃より少し増える点に注意。" },
+  down: { em:"🛡️", nm:"家賃より軽めが安心型", tx:"安心ラインの月々は今の家賃より低め。物件価格を少し下げるか、自己資金を増やすと、買った後の家計にゆとりが出ます。" },
+  free: { em:"🏡", nm:"いまは住居費ゼロ型", tx:"今は家賃がないぶん、買った後の月々は丸ごと新しい出費になります。安心ラインの月々で、家計が回るか一度試算を。" }
+};
+var TIPS = {
+  budget: ["予算は「借りられる額」ではなく「返せる額」から", "銀行が貸してくれる額は、安心ラインよりずっと大きいことが多いです。上の安心ラインを出発点に、教育費と老後の貯金が回るかで最終決定を。"],
+  rate:   ["金利が上がったときの月々を、先に見ておく", "上の表のとおり、金利1%の上昇で月々は数万円変わります。変動を選ぶなら「何%まで上がっても払えるか」を契約前に決めておくのがおすすめです。"],
+  edu:    ["ローンと教育費が重なる年を確かめる", "教育費のピークは中学〜大学。その年に返済と重なっても貯金が減り続けないか、1年ごとに並べると見えてきます。"],
+  couple: ["同じ数字を見ながら話す", "夫婦の意見が分かれるのは、見ている数字が違うことがほとんど。この結果を2人で見て、「月々いくらまで」を先に合わせると話が早いです。"]
+};
+function typeOf(c){
+  if (A.rent === 0) return "free";
+  if (c.safePay >= A.rent + 2) return "up";
+  if (c.safePay >= A.rent - 2) return "keep";
+  return "down";
+}
+function m1(v){ return (Math.round(v * 10) / 10).toFixed(1); }
+function man(v){ return Math.round(v).toLocaleString("ja-JP"); }
+
+/* ---- 画面 ---- */
+function render(){
+  window.scrollTo(0, 0);
+  if (step < 0) return renderStart();
+  if (step >= Q.length) return renderResult();
+  renderQ();
+}
+function renderStart(){
+  var done = Q.every(function(q){ return A[q.id] !== undefined; });
+  $app.innerHTML =
+    '<div class="hero">' +
+      '<div class="eyebrow">家を買う前の数字とチェック</div>' +
+      '<h1>家の予算、<b>8問タップ</b>で<br>ざっくり診断</h1>' +
+      '<div class="badges"><span>約1分</span><span>タップするだけ</span><span>登録なし</span><span>どこにも送信しない</span></div>' +
+      '<ul class="list"><li>家計から見た<b>安心ライン</b>と<b>上限の目安</b></li><li>金利が上がったときの<b>月々の返済</b></li><li>あなたの<b>ライフプランのドラフト</b></li></ul>' +
+      '<button class="start" id="go">診断をはじめる</button>' +
+      (done ? '<button class="again" id="last">前回の結果を見る</button>' : '') +
+      '<div class="who"><i>🏠</i><span>予算5,000万円で探し始めて、6,760万円の家を49年ローンで契約したパパ・マーシャルが作りました。</span></div>' +
+    '</div>' + foot();
+  document.getElementById("go").onclick = function(){ step = 0; render(); };
+  if (done) document.getElementById("last").onclick = function(){ step = Q.length; render(); };
+}
+function renderQ(){
+  var q = Q[step];
+  $app.innerHTML =
+    '<div class="qhead">' + (step > 0 ? '<button class="back" id="back">‹ 戻る</button>' : '<button class="back" id="home">‹ はじめに戻る</button>') +
+      '<b>' + (step + 1) + '<span class="muted" style="font-size:13px"> / ' + Q.length + '</span></b></div>' +
+    '<div class="bar"><div style="width:' + ((step) / Q.length * 100) + '%"></div></div>' +
+    '<div class="q"><h2>' + esc(q.q) + '</h2><p class="hint">' + esc(q.hint) + '</p><div class="opts">' +
+      q.opts.map(function(o, i){ return '<button class="opt' + (A[q.id] === o[1] ? " on" : "") + '" data-i="' + i + '"><span class="e" aria-hidden="true">' + o[2] + '</span><span>' + esc(o[0]) + '</span></button>'; }).join("") +
+    '</div></div>';
+  var b = document.getElementById("back"); if (b) b.onclick = function(){ step--; render(); };
+  var h = document.getElementById("home"); if (h) h.onclick = function(){ step = -1; render(); };
+  Array.prototype.forEach.call($app.querySelectorAll(".opt"), function(el){
+    el.onclick = function(){
+      A[q.id] = q.opts[+el.dataset.i][1]; save();
+      el.classList.add("on");
+      setTimeout(function(){ step++; render(); }, 180);
+    };
+  });
+}
+function renderResult(){
+  var c = calc(), t = TYPES[typeOf(c)], tip = TIPS[A.worry] || TIPS.budget;
+  var rateLabel = A.type === "f" ? "固定" : "変動";
+  var rentLine = A.rent === 0 ? "今は家賃なし。買った後は、この月々が丸ごと新しい出費になります。"
+    : "今の家賃（約" + m1(A.rent) + "万円）と比べて、安心ラインの月々は <b>" + (c.safePay >= A.rent ? "＋" : "−") + m1(Math.abs(c.safePay - A.rent)) + "万円</b>。";
+  var hl = { budget:0, rate:1, edu:2, couple:4 }[A.worry];
+  var draft = [
+    ["① 予算の目安", "安心ライン 約" + man(c.safeP) + "万円／上限 約" + man(c.maxP) + "万円", false],
+    ["② 金利が上がったら", rateLabel + m1(c.rate) + "%で月" + m1(c.rows[0][1]) + "万円 → 3%なら月" + m1(c.rows[c.rows.length - 1][1]) + "万円", false],
+    ["③ 教育費と重なる年の家計", "子どもの学年ごとに、返済と教育費が重なる年を1年ずつ計算します", true],
+    ["④ 老後まで貯金が減らないか", "95歳まで1年ごとに、貯金の増え方・減り方を並べます", true],
+    ["⑤ 我が家の結論", "物件価格・借入額・返済期間を、あなたの家計に合わせて決めます", true]
+  ];
+  $app.innerHTML =
+    '<div class="qhead"><span>診断結果</span><b>8<span class="muted" style="font-size:13px"> / 8</span></b></div>' +
+    '<div class="bar"><div style="width:100%"></div></div>' +
+    '<div class="type"><div class="lab">あなたは</div><div class="em" aria-hidden="true">' + t.em + '</div><div class="nm">' + t.nm + '</div><p>' + t.tx + '</p></div>' +
+
+    '<section class="card"><h2>家計から見た予算の目安</h2><div class="big">' +
+      '<div class="row main"><span>安心ライン</span><b>' + man(c.safeP) + '<small>万円</small></b></div>' +
+      '<div class="row"><span>上限の目安</span><b>' + man(c.maxP) + '<small>万円</small></b></div>' +
+      '<div class="row"><span>安心ラインの月々</span><b>' + m1(c.safePay) + '<small>万円</small></b></div>' +
+    '</div>' +
+    '<p class="rentcmp">' + rentLine + '</p>' +
+    '<p class="basis">手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）の20%を安心ライン、25%を上限に、子ども1人につき月1万円を教育費に残して計算。' + rateLabel + m1(c.rate) + '%・' + c.years + '年・元利均等、自己資金は貯金から生活費の半年分を残した額、諸費用7%込み。</p></section>' +
+
+    '<section class="card"><h2>金利が上がったら、月々は？</h2><p class="small muted">安心ラインで約' + man(c.safeLoan) + '万円借りた場合（' + c.years + '年）</p>' +
+      '<table class="rates"><thead><tr><th>金利</th><th>月々の返済</th><th>差</th></tr></thead><tbody>' +
+      c.rows.map(function(x, i){ return '<tr class="' + (i > 0 ? "up" : "") + '"><td>' + m1(x[0]) + '%' + (i === 0 ? "（今の仮置き）" : "") + '</td><td>' + m1(x[1]) + '万円</td><td>' + (i === 0 ? "—" : "＋" + m1(x[1] - c.rows[0][1]) + "万円") + '</td></tr>'; }).join("") +
+      '</tbody></table><p class="basis">返済額が5年ごとにしか変わらない「5年ルール・125%ルール」は入れていません。ルールがある銀行では、増えた分の一部が後ろへ回ります。</p></section>' +
+
+    '<div class="tip"><b>💡 ' + tip[0] + '</b>' + tip[1] + '</div>' +
+
+    '<section class="card"><h2>ライフプランのドラフト</h2><p class="small muted">①②は今の答えから出せました。③〜⑤は、あなたの家計の数字で計算すると完成します。</p><ul class="draft">' +
+      draft.map(function(d, i){ return '<li class="' + (d[2] ? "lock " : "") + (i === hl ? "hl" : "") + '"><b>' + d[0] + '</b><span>' + d[1] + '</span></li>'; }).join("") +
+    '</ul></section>' +
+
+    '<section class="cta">' +
+      (COCONALA_URL ? '<a class="btn primary" href="' + COCONALA_URL + '" target="_blank" rel="noopener">このドラフトを完成させる<small>ライフプラン作成（ココナラで受付）</small></a>'
+                    : '<span class="btn primary soon">このドラフトを完成させる<small>ライフプラン作成の受付は準備中です</small></span>') +
+      (LINE_URL ? '<a class="btn line" href="' + LINE_URL + '" target="_blank" rel="noopener">まだ検討中なら、LINEで受け取る<small>金利が動いたら、我が家の返済額と一緒にお知らせ</small></a>'
+                : '<span class="btn line soon">まだ検討中なら、LINEで受け取る<small>公式LINEは準備中です</small></span>') +
+      '<a class="btn" href="./">数字を入れて、もっと詳しく計算する（無料）<small>手取り・支出・貯金を入れて、買った後に毎月いくら残るかまで</small></a>' +
+      '<button class="again" id="again">もう一度診断する</button>' +
+    '</section>' + foot();
+  document.getElementById("again").onclick = function(){ A = {}; save(); step = 0; render(); };
+}
+function foot(){
+  return '<footer class="foot"><p>この診断は、答えの選択肢の真ん中の値で計算したざっくりの目安です。金融機関の審査結果ではありません。税・住宅ローン控除・固定資産税・教育費の年ごとの増減は入れていません。購入前には、ライフプランをしっかり組むことをおすすめします。</p>' +
+    '<p>答えはこの端末のブラウザにだけ保存され、外部には送信されません。</p><p>作成：マーシャル（家を買う前の数字とチェック）</p></footer>';
+}
+render();
+})();
+</script>
+</body>
+</html>
