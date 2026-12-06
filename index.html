@@ -104,6 +104,11 @@ a{color:var(--accent)}
 .why{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
 .why summary{font-weight:700;cursor:pointer;color:var(--accent)}
 .why p{margin-top:6px;font-size:13px;color:var(--ink-2)}
+.formula2{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px}
+.formula2 div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0}
+.formula2 span small{display:block;font-size:11px;color:var(--ink-3)}
+.formula2 b{font-family:var(--f-num);white-space:nowrap}
+.formula2 p{margin-top:4px;font-size:14px}
 .formula{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px;font-family:var(--f-num)}
 .formula i{font-style:normal;color:var(--ink-3)}
 .formula b{flex-basis:100%;font-size:15px;font-family:var(--f-body)}
@@ -212,8 +217,10 @@ var Q = [
     ["家賃なし（実家・社宅など）",0,"🏡"]]},
   { id:"save", q:"ボーナスを除いて、毎月だいたいいくら貯金できていますか？", hint:"口座の残高が1か月でどれだけ増えているか。NISAや積立も含めて。だいたいでOK", opts:[
     ["赤字・ほぼ0",0,"😣"],["〜3万円",1.5,"🪙"],["3〜5万円",4,"🪙"],["5〜10万円",7.5,"💰"],["10万円以上",12,"💰"]]},
-  { id:"keep", q:"家を買った後も、毎月いくらは貯金を続けたいですか？", hint:"老後や教育費のために守りたい額。NISAの積立も含めて", opts:[
-    ["0（貯金はしなくていい）",0,"—"],["〜2万円",1,"🐷"],["2〜4万円",3,"🐷"],["4〜6万円",5,"🐷"],["6万円以上",7,"🐷"]]},
+  { id:"want", q:"買った後の住居費は、月いくらまでにしたいですか？", hint:"ローン返済に、固定資産税・修繕も含めた毎月の額。今の家賃と比べて答えてください",
+    qNo:"住み替えるなら、家賃は月いくらまでにしたいですか？", hintNo:"共益費・駐車場代も含めた毎月の額。今の家賃と比べて答えてください", opts:[
+    ["今の家賃と同じくらい",0,"🟰"],["今より1〜2万円増えてもいい",1.5,"⬆️"],["今より3〜4万円増えてもいい",3.5,"⬆️"],["今より5万円以上増えてもいい",5.5,"⏫"],["わからない・決めていない","u","🤔"]],
+    optsZero:[["〜8万円",7,"🏠"],["8〜11万円",9.5,"🏠"],["11〜14万円",12.5,"🏠"],["14万円以上",15.5,"🏠"],["わからない・決めていない","u","🤔"]]},
   { id:"kids", q:"子どもは何人？（予定も含めて）", hint:"教育費が一番多くなる年は、ライフプランのドラフトで計算します", opts:[
     ["0人",0,"🙂"],["1人",1,"👶"],["2人",2,"👶👶"],["3人以上",3,"👨‍👩‍👧‍👦"]]},
   { id:"age", q:"ローンを借りる人の年齢は？", hint:"80歳までに返し終わる期間で計算します（最長35年）", opts:[
@@ -235,7 +242,8 @@ function PMT(r, m, pv){ if (pv <= 0) return 0; if (r <= 0) return pv / m; return
 function PV(p, r, m){ if (p <= 0) return 0; if (r <= 0) return p * m; return p * (1 - Math.pow(1 + r, -m)) / r; }
 function r10(v){ return Math.max(0, Math.round(v / 10) * 10); }
 /* 考え方：手取りの◯%という一般論ではなく、今の家計から逆算する（2026/12/7〜）
-   買った後に払える住居費 ＝ 今の家賃 ＋ 今の毎月の貯金 − 買った後も続けたい貯金（ボーナスは入れない＝教育費・修繕・車の備えに回す前提）
+   買った後の住居費 ＝ 希望の住居費（今の家賃との比較で聞く）と、家計から見た上限（今の家賃＋今の毎月の貯金の半分）の小さい方
+   （残り半分は老後・教育費のために貯金を続ける前提。ボーナスは入れない＝教育費・修繕・車の備えに回す前提）
    住居費＝ローン返済＋固定資産税（物件価格の0.26%/年）＋火災保険（年3万円）＋戸建の修繕積立（月1万円）。シートと同じ内訳
    目安＝金利がシートの基本シナリオ（1.5%→1.75%→2.0%）で上がっても、毎年の住居費が払える住居費に収まる最大の物件価格
    安全重視＝上振れシナリオ（毎年+0.25%で2.5%まで）でも収まる価格
@@ -256,7 +264,9 @@ function schedule(L, years, path){
   return out;
 }
 function calc(){
-  var cap = Math.max(0, A.rent + A.save - A.keep);         // 今の家計で払える住居費（月）
+  var limit = A.rent + A.save / 2;                         // 家計から見た上限：今の家賃＋今の貯金の半分（残り半分は貯金を続ける）
+  var want = A.want === "u" || A.want === undefined ? null : (A.rent === 0 ? A.want : A.rent + A.want); // 希望の住居費
+  var cap = Math.max(0, want === null ? limit : Math.min(want, limit));
   var years = Math.min(35, 80 - A.age);
   var defense = Math.max(100, A.take * 6);                // 生活防衛資金
   var own = Math.max(0, A.cash - defense);
@@ -276,15 +286,15 @@ function calc(){
   var first = PMT(PATH[0] / 100 / 12, years * 12, L);
   var rows = [[1.5, "今"], [2.0, "基本"], [2.5, "上振れ"], [3.5, "ストレス"]].map(function(x){
     var pay = PMT(x[0] / 100 / 12, years * 12, L); return [x[0], x[1], pay, cap - (pay + h)]; });
-  return { cap:cap, years:years, endAge:A.age + years, defense:defense, own:own, P:r10(P), Ps:r10(Ps), loan:L, first:first, hold:h,
+  return { limit:limit, want:want, cap:cap, years:years, endAge:A.age + years, defense:defense, own:own, P:r10(P), Ps:r10(Ps), loan:L, first:first, hold:h,
     house:first + h, rows:rows };
 }
-/* タイプ＝今の家賃で、続けたい貯金が守れているか（＝今の貯金 − 続けたい貯金） */
+/* タイプ＝希望の住居費が、家計から見た上限（今の家賃＋今の貯金の半分）に収まるか */
 var TYPES = {
-  up:   { em:"🟢", nm:"住居費にゆとりあり", buy:"続けたい貯金を守ったまま、今の家賃より住居費を上げられます。", rent:"今の家賃で、続けたい貯金より多く貯められています。" },
-  keep: { em:"🟡", nm:"住居費は今くらいが上限", buy:"続けたい貯金を守るなら、住居費は今の家賃くらいが上限です。", rent:"今の家賃で、続けたい貯金がちょうど守れています。" },
-  down: { em:"🟠", nm:"住居費が少し重め", buy:"今の家賃でも、続けたい貯金に届いていません。", rent:"今の家賃だと、続けたい貯金に届いていません。" },
-  free: { em:"⚪", nm:"住居費ゼロからのスタート", buy:"今の貯金のうち、続けたい分を除いた額が住居費に回せます。", rent:"今の貯金のうち、続けたい分を除いた額が家賃に回せます。" }
+  ok:    { em:"🟢", nm:"希望の住居費で大丈夫", buy:"希望の住居費は、家計から見た上限の中に収まっています。", rent:"希望の家賃は、家計から見た上限の中に収まっています。" },
+  edge:  { em:"🟡", nm:"希望の住居費はギリギリ", buy:"希望の住居費は、家計から見た上限とほぼ同じ。金利上昇に備えて少し余裕を。", rent:"希望の家賃は、家計から見た上限とほぼ同じです。" },
+  over:  { em:"🟠", nm:"希望は少し背伸び", buy:"希望の住居費は、家計から見た上限を超えています。上限の額で計算しました。", rent:"希望の家賃は、家計から見た上限を超えています。上限の額で計算しました。" },
+  open:  { em:"🔵", nm:"家計から見た上限で計算", buy:"希望が決まっていないので、家計から見た上限の住居費で計算しました。", rent:"希望が決まっていないので、家計から見た上限の家賃で計算しました。" }
 };
 var TIPS = {
   budget: "銀行が貸してくれる額は、この目安よりずっと大きいことが多いです。「借りられる額」ではなく「払える額」で決めましょう。",
@@ -294,11 +304,10 @@ var TIPS = {
   couple: "この結果を2人で見て、「住居費は月いくらまで」を先にそろえると話が早いです。"
 };
 function typeOf(c){
-  if (A.rent === 0) return "free";
-  var d = A.save - A.keep;
-  if (d >= 2) return "up";
-  if (d >= 0) return "keep";
-  return "down";
+  if (c.want === null) return "open";
+  if (c.want > c.limit) return "over";
+  if (c.want > c.limit - 1) return "edge";
+  return "ok";
 }
 function m1(v){ return (Math.round(v * 10) / 10).toFixed(1); }
 function man(v){ return Math.round(v).toLocaleString("ja-JP"); }
@@ -362,9 +371,9 @@ function renderStart(){
   var onScroll = function(){ if (!document.body.contains(sticky)) return window.removeEventListener("scroll", onScroll); sticky.classList.toggle("show", window.scrollY > 420); };
   window.addEventListener("scroll", onScroll);
 }
-var WHYSAVE = '<details class="why"><summary>なぜ「手取りの◯%」ではなく、貯金から逆算するの？</summary><p>「住居費は手取りの20〜25%まで」という目安は、みんな向けの物差しです。同じ手取りでも、生活費が多い家と少ない家では、払える住居費がまったく違います。</p><p>この診断は、今の家賃と貯金のペースから「今の暮らしを変えずに、続けたい貯金を守ったまま払える住居費」を逆算しています。生活費の額を知らなくても、家賃を払って毎月いくら残っているかで、家計の余力が分かるからです。</p></details>';
 var HOUSE_SVG = '<svg class="lp-house" viewBox="0 0 120 100" role="img" aria-label="家のイラスト"><path d="M10 52 L60 14 L110 52" fill="none" stroke="#14243a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/><rect x="22" y="48" width="76" height="46" rx="4" fill="#fff" stroke="#14243a" stroke-width="5"/><rect x="50" y="64" width="20" height="30" rx="2" fill="#e08a24"/><rect x="30" y="58" width="14" height="14" rx="2" fill="#9cc3f0"/><rect x="76" y="58" width="14" height="14" rx="2" fill="#9cc3f0"/><rect x="80" y="20" width="10" height="20" fill="#14243a"/></svg>';
 var CHEER = ["", "いい感じ！", "その調子", "あと7問", "あと6問", "半分まできました", "あと4問", "あと3問", "あと2問", "ラスト1問！"];
+function optsOf(q){ return q.optsZero && A.rent === 0 ? q.optsZero : q.opts; }
 function renderQ(){
   var q = Q[step];
   $app.innerHTML =
@@ -372,11 +381,11 @@ function renderQ(){
       '<b>' + (step + 1) + '<span class="muted" style="font-size:13px"> / ' + Q.length + '</span></b></div>' +
     '<div class="bar"><div style="width:' + ((step) / Q.length * 100) + '%"></div></div>' +
     (CHEER[step] ? '<p class="cheer">' + CHEER[step] + '</p>' : '') +
-    '<div class="q"><h2>' + esc(q.q) + '</h2><p class="hint">' + esc(q.hint) + '</p>' +
+    '<div class="q"><h2>' + esc(q.qNo && A.buy === "no" ? q.qNo : q.q) + '</h2><p class="hint">' + esc(q.optsZero && A.rent === 0 ? "毎月の額（" + (A.buy === "no" ? "共益費・駐車場代込み" : "ローン返済＋固定資産税・修繕") + "）" : (q.hintNo && A.buy === "no" ? q.hintNo : q.hint)) + '</p>' +
       (q.num ? '<div class="numin"><input id="numv" type="text" inputmode="decimal" autocomplete="off" placeholder="例：9.8" value="' + (A[q.id] > 0 ? A[q.id] : "") + '" aria-label="' + esc(q.q) + '"><span>' + q.unit + '</span></div>' +
         '<button class="start sm" id="numgo">次へ</button><p class="numerr" id="numerr" hidden>0〜50の数字で入れてください</p><p class="or">または</p>' : '') +
       '<div class="opts">' +
-      q.opts.map(function(o, i){ return '<button class="opt' + (A[q.id] === o[1] ? " on" : "") + '" data-i="' + i + '"><span class="e" aria-hidden="true">' + o[2] + '</span><span>' + esc(o[0]) + '</span></button>'; }).join("") +
+      optsOf(q).map(function(o, i){ return '<button class="opt' + (A[q.id] === o[1] ? " on" : "") + '" data-i="' + i + '"><span class="e" aria-hidden="true">' + o[2] + '</span><span>' + esc(o[0]) + '</span></button>'; }).join("") +
     '</div></div>';
   var b = document.getElementById("back"); if (b) b.onclick = function(){ step--; render(); };
   var h = document.getElementById("home"); if (h) h.onclick = function(){ step = -1; render(); };
@@ -395,7 +404,7 @@ function renderQ(){
   }
   Array.prototype.forEach.call($app.querySelectorAll(".opt"), function(el){
     el.onclick = function(){
-      A[q.id] = q.opts[+el.dataset.i][1]; save();
+      A[q.id] = optsOf(q)[+el.dataset.i][1]; save();
       el.classList.add("on");
       setTimeout(function(){ step++; if (step >= Q.length) return renderLoading(); render(); }, 200);
     };
@@ -408,7 +417,7 @@ function renderLoading(){
     steps.map(function(t, i){ return '<li style="animation-delay:' + (i * 0.45) + 's">✓ ' + t + '</li>'; }).join("") + '</ul></div>';
   setTimeout(function(){ render(); }, 2000);
 }
-function labelOf(id){ var q = Q.filter(function(x){ return x.id === id; })[0]; var o = q && q.opts.filter(function(x){ return x[1] === A[id]; })[0]; return o ? o[0] : (q && q.num && typeof A[id] === "number" ? A[id] + q.unit : "-"); }
+function labelOf(id){ var q = Q.filter(function(x){ return x.id === id; })[0]; var o = q && optsOf(q).filter(function(x){ return x[1] === A[id]; })[0]; return o ? o[0] : (q && q.num && typeof A[id] === "number" ? A[id] + q.unit : "-"); }
 function answersCard(){
   var buy = A.buy !== "no";
   var use = {
@@ -416,8 +425,8 @@ function answersCard(){
     take:  ["毎月の手取り", "生活防衛資金（手取りの半年分）に使う"],
     bonus: ["ボーナス", "払える住居費には入れない（教育費・修繕・車の備えに回す前提）"],
     rent:  ["今の家賃", "払える住居費の出発点（予算の金額に効く）とタイプに使う"],
-    save:  ["今の毎月の貯金", "払える住居費に足す（予算の金額に効く）"],
-    keep:  ["続けたい貯金", "払える住居費から引く（予算の金額に効く）"],
+    save:  ["今の毎月の貯金", "半分を、家計から見た住居費の上限に足す（予算の金額に効く）"],
+    want:  ["希望の住居費", "家計から見た上限と比べて、小さい方で計算（予算の金額に効く）"],
     kids:  ["子ども", "おすすめの基準（目安か安全重視か）とドラフト③に使う。教育費の金額はライフプランで計算"],
     age:   ["借りる人の年齢", "返済期間（最長35年・80歳で完済）と完済年齢に使う"],
     cash:  ["今の貯金", "生活防衛資金（手取りの半年分）を残した分を自己資金にする（予算の金額に効く）"],
@@ -438,8 +447,10 @@ function renderResult(){
   var buy = A.buy !== "no";
   var sg = function(v){ return Math.abs(v) < 0.05 ? "±0.0" : (v >= 0 ? "＋" : "−") + m1(Math.abs(v)); };
   var kidsRec = A.kids >= 2;
-  var formula = '<div class="formula"><span>家賃 ' + m1(A.rent) + '</span><i>＋</i><span>今の貯金 ' + m1(A.save) + '</span><i>−</i><span>続けたい貯金 ' + m1(A.keep) + '</span>' +
-    '<b>＝ 払える住居費 月' + m1(c.cap) + '万円</b></div>';
+  var formula = '<div class="formula2">' +
+      '<div><span>あなたの希望</span><b>' + (c.want === null ? '未定' : '月' + m1(c.want) + '万円') + '</b></div>' +
+      '<div><span>家計から見た上限<small>家賃 ' + m1(A.rent) + '＋今の貯金 ' + m1(A.save) + 'の半分</small></span><b>月' + m1(c.limit) + '万円</b></div>' +
+      '<p>→ ' + (c.want === null ? '上限の' : '小さい方の') + ' <b>月' + m1(c.cap) + '万円</b> を住居費として計算</p></div>';
   var notes = '<ul class="notes">' +
     '<li class="n-warn">⚠️ 支出も見てみないと正確な値ではありません。あくまで参考程度です。</li>' +
     (buy ? '<li class="n-ok">💡 住宅ローン控除は考慮していないので、実際はもう少しゆとりがあると思います。</li>' +
@@ -449,13 +460,13 @@ function renderResult(){
     ? '<details class="why"><summary>計算の前提と内訳</summary>' +
         '<p>目安で買うと：ローン返済 月' + m1(c.first) + '万円（借入 約' + man(c.loan) + '万円・' + c.endAge + '歳で完済）＋固定資産税・保険・修繕 月' + m1(c.hold) + '万円。</p>' +
         '<p>目安＝金利が基本シナリオ（1.5%→2.0%）で上がっても、毎年の住居費が払える住居費に収まる価格。安全重視＝上振れ（2.5%）でも収まる価格。</p>' +
-        '<p>住居費＝ローン返済＋固定資産税（物件価格の0.26%）＋火災保険 年3万円＋修繕積立 月1万円。諸費用7%は借入に含める。自己資金は貯金から生活防衛資金 約' + man(c.defense) + '万円を残した額。ボーナスは教育費・修繕・車の備えに回す前提で入れていません。昇給は物価上昇と相殺する前提です。</p>' +
+        '<p>住居費＝ローン返済＋固定資産税（物件価格の0.26%）＋火災保険 年3万円＋修繕積立 月1万円。諸費用7%は借入に含める。自己資金は貯金から生活防衛資金 約' + man(c.defense) + '万円を残した額。家計から見た上限＝今の家賃＋今の毎月の貯金の半分（残り半分は老後・教育費のために貯金を続ける前提）。ボーナスは教育費・修繕・車の備えに回す前提で入れていません。昇給は物価上昇と相殺する前提です。</p>' +
         '<p>35年を超えるローンは、繰上返済や貯蓄の計画まで考えている人向けです。</p>' +
-        '<p><b>なぜ「手取りの◯%」ではないの？</b> 同じ手取りでも生活費しだいで払える住居費は変わるので、今の家賃と貯金のペースから逆算しています。</p></details>'
-    : '<details class="why"><summary>計算の前提</summary><p>払える家賃＝今の家賃＋今の毎月の貯金−続けたい貯金。ボーナスは備えに回す前提で入れていません。参考：同じ考え方で買うなら、物件価格は約' + man(c.P) + '万円まで（35年・金利の基本シナリオ・固定資産税と修繕込み・住宅ローン控除なし）。</p></details>';
+        '<p><b>なぜ「手取りの◯%」ではないの？</b> 同じ手取りでも生活費しだいで払える住居費は変わるので、今の家賃と貯金のペース、あなたの希望から逆算しています。</p></details>'
+    : '<details class="why"><summary>計算の前提</summary><p>家賃の上限＝希望の家賃と、家計から見た上限（今の家賃＋今の毎月の貯金の半分）の小さい方。ボーナスは備えに回す前提で入れていません。参考：同じ考え方で買うなら、物件価格は約' + man(c.P) + '万円まで（35年・金利の基本シナリオ・固定資産税と修繕込み・住宅ローン控除なし）。</p></details>';
   var budgetCard = buy
     ? '<section class="card"><h2>あなたの家計から逆算した予算</h2>' +
-        (c.P < 500 ? '<p class="caution">今の貯金ペースだと、住居費に回せる余力がほとんどありません。続けたい貯金か、今の支出の見直しから。</p>' : '') +
+        (c.P < 500 ? '<p class="caution">今の貯金ペースだと、住居費に回せる余力がほとんどありません。今の支出の見直しから始めましょう。</p>' : '') +
         '<div class="big">' +
           '<div class="row main"><span>目安</span><b>' + man(c.P) + '<small>万円</small></b></div>' +
           '<div class="row' + (kidsRec ? ' rec' : '') + '"><span>安全重視' + (kidsRec ? '<em>子ども' + (A.kids >= 3 ? '3人以上' : '2人') + 'ならこちら</em>' : '') + '<small>金利が2.5%に上がっても払える</small></span><b>' + man(c.Ps) + '<small>万円</small></b></div>' +
@@ -481,7 +492,7 @@ function renderResult(){
     ["⑤ 完済年齢・退職時の残高と結論", "", true]
   ] : [
     ["① 払える家賃", "月" + m1(c.cap) + "万円まで（今 月" + m1(A.rent) + "万円）", false],
-    ["② 貯金", "続けたい貯金との差 " + sg(A.save - A.keep) + "万円/月", false],
+    ["② 貯金", "今の貯金 月" + m1(A.save) + "万円のうち、半分以上は続けられる家賃", false],
     ["③ " + kidsTxt + "教育費のピーク年", "", true],
     ["④ 老後の家賃込みで95歳までの資産", "", true],
     ["⑤ 賃貸か購入かの結論", "", true]
