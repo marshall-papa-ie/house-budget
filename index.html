@@ -92,6 +92,15 @@ a{color:var(--accent)}
 .caution{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:14px;font-weight:700}
 .relief{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-size:14px;font-weight:700}
 .years35{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px}
+.kidsrec{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--sun-soft);font-size:14px}
+.big .row.rec{background:var(--sun-soft);margin:0 -8px;padding:10px 8px;border-radius:10px}
+.big .row em{font-style:normal;font-size:11px;font-weight:700;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--sun);color:#1b1205;vertical-align:2px}
+.answers summary{font-weight:700;cursor:pointer}
+.answers ul{list-style:none;margin:10px 0 6px;padding:0;display:flex;flex-direction:column;gap:8px}
+.answers li{display:grid;grid-template-columns:auto 1fr;gap:0 10px;font-size:14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.answers li span{color:var(--ink-3);font-size:12px}
+.answers li b{text-align:right}
+.answers li small{grid-column:1/-1;font-size:12px;color:var(--ink-3)}
 .why{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
 .why summary{font-weight:700;cursor:pointer;color:var(--accent)}
 .why p{margin-top:6px;font-size:13px;color:var(--ink-2)}
@@ -364,6 +373,23 @@ function renderLoading(){
     steps.map(function(t, i){ return '<li style="animation-delay:' + (i * 0.45) + 's">✓ ' + t + '</li>'; }).join("") + '</ul></div>';
   setTimeout(function(){ render(); }, 2000);
 }
+function labelOf(id){ var q = Q.filter(function(x){ return x.id === id; })[0]; var o = q && q.opts.filter(function(x){ return x[1] === A[id]; })[0]; return o ? o[0] : "-"; }
+function answersCard(){
+  var buy = A.buy !== "no";
+  var use = {
+    buy:   ["家を買う予定", buy ? "結果を「購入」の形で表示" : "結果を「賃貸のまま」の形で表示"],
+    take:  ["毎月の手取り", "住居費負担率の分母（予算の金額に効く）"],
+    bonus: ["ボーナス", "手取りに月割りで足す（予算の金額に効く）"],
+    rent:  ["今の家賃", "タイプと、今の住居費負担率の比較に使う"],
+    kids:  ["子ども", "おすすめの基準（25%か20%か）とドラフト③に使う。教育費の金額はライフプランで計算"],
+    age:   ["借りる人の年齢", "返済期間（最長35年・80歳で完済）と完済年齢に使う"],
+    cash:  ["今の貯金", "生活防衛資金（手取りの半年分）を残した分を自己資金にする（予算の金額に効く）"],
+    worry: ["いちばん気になること", "アドバイスとドラフトの強調に使う"]
+  };
+  return '<details class="card answers"><summary>あなたの答えと、この診断での使い方</summary><ul>' +
+    Q.map(function(q){ var u = use[q.id]; return '<li><span>' + u[0] + '</span><b>' + esc(labelOf(q.id)) + '</b><small>' + u[1] + '</small></li>'; }).join("") +
+    '</ul><p class="small muted">支出・教育費の金額・NISA・退職金などは聞いていないので、この診断には入っていません。ライフプランで1年ずつ計算します。</p></details>';
+}
 function share(t){
   var text = "家の予算タップ診断をやってみたら、住居費は「" + t.nm + "」でした。8問タップで1分。";
   var url = location.href.split("#")[0].split("?")[0];
@@ -378,6 +404,12 @@ function renderResult(){
   var rentLine = A.rent === 0 ? (buy ? "今は家賃なし。買った後は、住居費が丸ごと新しい出費になります。" : "今は家賃なし。住み替えたら、住居費が丸ごと新しい出費になります。")
     : "今の家賃 約" + m1(A.rent) + "万円は、住居費負担率 <b>" + rentPct + "%</b>（目安25%）。";
   var caution = '<p class="caution">⚠️ 支出も見てみないと正確な値ではありません。あくまで参考程度です。</p>';
+  var rec = A.kids >= 2 ? 20 : 25;                         // 子ども2人以上は、教育費が重なるので20%を基準にすすめる
+  var kidsNote = A.kids >= 2
+    ? '<p class="kidsrec">👨‍👩‍👧‍👦 子ども' + (A.kids >= 3 ? "3人以上" : "2人") + 'なら、教育費のピークが重なりやすいので、<b>ゆとり重視（20%）の' + (buy ? '約' + man(c.Pe) + '万円' : '月' + m1(c.easy) + '万円') + 'を基準にする</b>のがおすすめです。</p>'
+    : A.kids === 1
+      ? '<p class="kidsrec">👶 子ども1人なら、目安（25%）で考えてOK。私立や下宿の大学を考えているなら、ゆとり重視（20%）寄りに。</p>'
+      : '<p class="kidsrec">🙂 子どもがいない（予定もない）なら、目安（25%）で考えてOK。老後の貯金を先に決めておくと、住居費にかけられる額がはっきりします。</p>';
   var kidsTxt = A.kids > 0 ? "子ども" + (A.kids >= 3 ? "3人以上" : A.kids + "人") + "の" : "";
   var hl = { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry];
   var draft = buy ? [
@@ -396,9 +428,9 @@ function renderResult(){
   var budgetCard = buy
     ? '<section class="card"><h2>家計から見た予算の目安</h2><div class="big">' +
         '<div class="row main"><span>目安<small>住居費負担率25%以内</small></span><b>' + man(c.P) + '<small>万円</small></b></div>' +
-        '<div class="row"><span>ゆとり重視なら<small>住居費負担率20%以内</small></span><b>' + man(c.Pe) + '<small>万円</small></b></div>' +
+        '<div class="row' + (rec === 20 ? ' rec' : '') + '"><span>ゆとり重視なら' + (rec === 20 ? '<em>おすすめ</em>' : '') + '<small>住居費負担率20%以内</small></span><b>' + man(c.Pe) + '<small>万円</small></b></div>' +
         '<div class="row"><span>目安で買ったときの住居費<small>1年目</small></span><b>' + m1(c.house) + '<small>万円/月</small></b></div>' +
-      '</div>' + caution +
+      '</div>' + kidsNote + caution +
       '<p class="small muted">うちローン返済 月' + m1(c.first) + '万円（借入 約' + man(c.loan) + '万円・' + c.years + '年・' + c.endAge + '歳で完済' + (c.endAge > 65 ? '・退職後も返済が残る' : '') + '）＋固定資産税・保険・修繕 月' + m1(c.hold) + '万円。</p>' +
       '<p class="rentcmp">' + rentLine + '<br>目安の価格で買うと、住居費負担率が一番高くなるのは' + c.at + '年目で ' + pct(c.worst) + '。</p>' +
       '<p class="relief">💡 住宅ローン控除は考慮していないので、実際はもう少しゆとりがあると思います。</p>' + WHY25 +
@@ -406,9 +438,9 @@ function renderResult(){
       '<p class="basis">本番のライフプランと同じ物差しで計算：住居費負担率＝（ローン返済＋固定資産税＋保険＋修繕）÷手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）。金利が基本シナリオ（1.5%→1.75%→2.0%）で上がっても、毎年の住居費負担率が25%以内に収まる価格。手取りは毎年1%上昇、住宅ローン控除は入れていません。固定資産税は物件価格の0.26%、火災保険 年3万円、修繕積立 月1万円、諸費用7%（借入に含める）、自己資金は貯金から生活防衛資金 約' + man(c.defense) + '万円を残した額。</p></section>'
     : '<section class="card"><h2>家計から見た住居費の目安</h2><div class="big">' +
         '<div class="row main"><span>目安<small>住居費負担率25%以内</small></span><b>' + m1(c.line) + '<small>万円/月</small></b></div>' +
-        '<div class="row"><span>ゆとり重視なら<small>住居費負担率20%以内</small></span><b>' + m1(c.easy) + '<small>万円/月</small></b></div>' +
+        '<div class="row' + (rec === 20 ? ' rec' : '') + '"><span>ゆとり重視なら' + (rec === 20 ? '<em>おすすめ</em>' : '') + '<small>住居費負担率20%以内</small></span><b>' + m1(c.easy) + '<small>万円/月</small></b></div>' +
         '<div class="row"><span>今の家賃</span><b>' + m1(A.rent) + '<small>万円/月</small></b></div>' +
-      '</div>' + caution + '<p class="rentcmp">' + rentLine + '</p>' +
+      '</div>' + kidsNote + caution + '<p class="rentcmp">' + rentLine + '</p>' +
       '<p class="basis">住居費負担率＝住居費÷手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）。参考：同じ物差しで買うなら、物件価格は約' + man(c.P) + '万円まで（基本シナリオの金利・' + c.years + '年・固定資産税・修繕込み、住宅ローン控除なし）。</p>' + WHY25 + '</section>';
   var rateCard = buy
     ? '<section class="card"><h2>金利が上がったら？</h2><p class="small muted">目安の価格で約' + man(c.loan) + '万円借りて、その金利がずっと続いた場合（' + c.years + '年）</p>' +
@@ -425,6 +457,7 @@ function renderResult(){
     '<section class="card"><h2>' + (buy ? "住宅購入のライフプラン" : "賃貸のままのライフプラン") + '（ドラフト）</h2><p class="small muted">①②は今の答えから出せました。③〜⑤は、あなたの家計の数字で計算すると完成します。</p><ul class="draft">' +
       draft.map(function(d, i){ return '<li class="' + (d[2] ? "lock " : "") + (i === hl ? "hl" : "") + '"><b>' + d[0] + '</b><span>' + d[1] + '</span></li>'; }).join("") +
     '</ul></section>' +
+    answersCard() +
     '<section class="cta">' +
       (COCONALA_URL ? '<a class="btn primary" href="' + COCONALA_URL + '" target="_blank" rel="noopener">このドラフトを完成させる<small>ライフプラン作成（ココナラで受付）</small></a>'
                     : '<span class="btn primary soon">このドラフトを完成させる<small>ライフプラン作成の受付は準備中です</small></span>') +
