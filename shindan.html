@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
 <style>
 /* 住宅購入のライフプラン タップ診断（2026/12/6〜。買わない人は賃貸のままで診断）。1画面1問・タップで次へ。結果は「予算の目安」と「ライフプランのドラフト」。
-   入口（Threadsのプロフィール）→ この診断 → 出口2つ（今すぐ詳しく＝ココナラ／まだ検討中＝公式LINE）。詳しい計算は index.html */
+   入口（Threadsのプロフィール）→ この診断 → 出口2つ（今すぐ詳しく＝ココナラ／まだ検討中＝公式LINE）。詳しい計算（index.html）へのリンクは置かない（数字が食い違うため） */
 :root{
   --paper:#f3f5f9; --card:#ffffff; --ink:#14243a; --ink-2:#4b5b72; --ink-3:#6b788b;
   --line:#d8dfe9; --accent:#23497f; --accent-soft:#e6edf7; --sun:#e08a24; --sun-soft:#fcebd0;
@@ -323,7 +323,6 @@ function renderResult(){
                     : '<span class="btn primary soon">このドラフトを完成させる<small>ライフプラン作成の受付は準備中です</small></span>') +
       (LINE_URL ? '<a class="btn line" href="' + LINE_URL + '" target="_blank" rel="noopener">まだ検討中なら、LINEで受け取る<small>金利が動いたら、我が家の返済額と一緒にお知らせ</small></a>'
                 : '<span class="btn line soon">まだ検討中なら、LINEで受け取る<small>公式LINEは準備中です</small></span>') +
-      '<a class="btn" href="./">数字を入れて、もっと詳しく計算する（無料）<small>手取り・支出・貯金を入れて、毎月いくら残るかまで</small></a>' +
       '<button class="again" id="again">もう一度診断する</button>' +
     '</section>' + foot();
   document.getElementById("again").onclick = function(){ A = {}; save(); step = 0; render(); };
