@@ -104,6 +104,8 @@ a{color:var(--accent)}
 .why{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
 .why summary{font-weight:700;cursor:pointer;color:var(--accent)}
 .why p{margin-top:6px;font-size:13px;color:var(--ink-2)}
+.keepnote{margin-top:8px;padding:10px 12px;border-radius:10px;border:2px dashed var(--sun);font-size:14px}
+.keepnote .small{margin-top:4px;color:var(--ink-2)}
 .formula{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px;font-family:var(--f-num)}
 .formula i{font-style:normal;color:var(--ink-3)}
 .formula b{flex-basis:100%;font-size:15px;font-family:var(--f-body)}
@@ -445,6 +447,11 @@ function renderResult(){
   var kidsRec = A.kids >= 2;
   var formula = '<div class="formula"><span>家賃 ' + m1(A.rent) + '</span><i>＋</i><span>今の貯金 ' + m1(A.save) + ' のうち回せる' + ({0:"分なし", 10:"全部"}[Math.round((1 - c.keepr) * 10)] || Math.round((1 - c.keepr) * 10) + "割") + '</span>' +
     '<b>＝ ' + (buy ? '買った後' : '住み替えた後') + 'に払える住居費 月' + m1(c.cap) + '万円</b></div>';
+  var keepAmt = A.save * c.keepr;
+  var keepNote = A.save > 0
+    ? '<div class="keepnote"><p>' + (buy ? '買った後' : '住み替えた後') + 'も <b>毎月' + m1(keepAmt) + '万円</b> を貯め続ける計算です。</p>' +
+      '<p class="small">この月' + m1(keepAmt) + '万円が<b>多すぎるか、足りないか</b>は、ライフプランで分かります。貯めすぎなら、その分を住居費や今の暮らしに回せます。</p></div>'
+    : '';
   var notes = '<ul class="notes">' +
     '<li class="n-warn">⚠️ 支出も見てみないと正確な値ではありません。あくまで参考程度です。</li>' +
     (buy ? '<li class="n-ok">💡 住宅ローン控除は考慮していないので、実際はもう少しゆとりがあると思います。</li>' +
@@ -465,11 +472,11 @@ function renderResult(){
           '<div class="row main"><span>目安</span><b>' + man(c.P) + '<small>万円</small></b></div>' +
           '<div class="row' + (kidsRec ? ' rec' : '') + '"><span>安全重視' + (kidsRec ? '<em>子ども' + (A.kids >= 3 ? '3人以上' : '2人') + 'ならこちら</em>' : '') + '<small>金利が2.5%に上がっても払える</small></span><b>' + man(c.Ps) + '<small>万円</small></b></div>' +
           '<div class="row"><span>目安で買ったときの住居費</span><b>' + m1(c.house) + '<small>万円/月</small></b></div>' +
-        '</div>' + formula + notes + detail + '</section>'
+        '</div>' + formula + keepNote + notes + detail + '</section>'
     : '<section class="card"><h2>あなたの家計から逆算した住居費</h2><div class="big">' +
         '<div class="row main"><span>払える家賃の上限</span><b>' + m1(c.cap) + '<small>万円/月</small></b></div>' +
         '<div class="row"><span>今の家賃</span><b>' + m1(A.rent) + '<small>万円/月</small></b></div>' +
-      '</div>' + formula + notes + detail + '</section>';
+      '</div>' + formula + keepNote + notes + detail + '</section>';
   var rateCard = buy && c.P >= 500
     ? '<section class="card"><h2>金利が上がったら？</h2><p class="small muted">目安の価格で借りた場合。余力がマイナスになると、その分貯金が減ります</p>' +
       '<table class="rates"><thead><tr><th>金利</th><th>返済（月）</th><th>余力</th></tr></thead><tbody>' +
@@ -483,13 +490,15 @@ function renderResult(){
     ["② 金利", "3.5%になったときの余力 " + sg(c.rows[3][3]) + "万円/月", false],
     ["③ " + kidsTxt + "教育費のピーク年", "", true],
     ["④ 95歳までの資産の推移", "", true],
-    ["⑤ 完済年齢・退職時の残高と結論", "", true]
+    ["⑤ 完済年齢・退職時の残高と結論", "", true],
+    ["⑥ 貯めすぎていないか", "毎月" + m1(A.save * c.keepr) + "万円の貯金は多すぎ？ 足りない？ あといくら使っても大丈夫か", true]
   ] : [
     ["① 払える家賃", "月" + m1(c.cap) + "万円まで（今 月" + m1(A.rent) + "万円）", false],
     ["② 貯金", "今の貯金 月" + m1(A.save) + "万円のうち、月" + m1(A.save * c.keepr) + "万円は続けられる家賃", false],
     ["③ " + kidsTxt + "教育費のピーク年", "", true],
     ["④ 老後の家賃込みで95歳までの資産", "", true],
-    ["⑤ 賃貸か購入かの結論", "", true]
+    ["⑤ 賃貸か購入かの結論", "", true],
+    ["⑥ 貯めすぎていないか", "毎月" + m1(A.save * c.keepr) + "万円の貯金は多すぎ？ 足りない？ あといくら使っても大丈夫か", true]
   ];
   $app.innerHTML =
     '<div class="qhead"><span>診断結果</span><b>' + Q.length + '<span class="muted" style="font-size:13px"> / ' + Q.length + '</span></b></div>' +
@@ -497,7 +506,7 @@ function renderResult(){
     '<div class="type pop"><div class="em" aria-hidden="true">' + t.em + '</div><div class="nm">' + t.nm + '</div><p>' + (buy ? t.buy : t.rent) + '</p></div>' +
     budgetCard + rateCard +
     '<p class="tip">💡 ' + tip + '</p>' +
-    '<section class="card"><h2>' + (buy ? "住宅購入" : "賃貸のまま") + 'のライフプラン（ドラフト）</h2><p class="small muted">🔒の3つは、毎月の支出を入れて1年ずつ計算すると完成します。</p><ul class="draft">' +
+    '<section class="card"><h2>' + (buy ? "住宅購入" : "賃貸のまま") + 'のライフプラン（ドラフト）</h2><p class="small muted">🔒の4つは、毎月の支出を入れて1年ずつ計算すると完成します。</p><ul class="draft">' +
       draft.map(function(d, i){ return '<li class="' + (d[2] ? "lock " : "") + (i === hl ? "hl" : "") + '"><b>' + d[0] + '</b>' + (d[1] ? '<span>' + d[1] + '</span>' : '') + '</li>'; }).join("") +
     '</ul></section>' +
     answersCard() +
