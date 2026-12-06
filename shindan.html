@@ -77,7 +77,8 @@ a{color:var(--accent)}
 .big .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
 .big .row:last-child{border-bottom:0}
 .big .row span{font-size:14px;color:var(--ink-2)}
-.big .row b{font-family:var(--f-num);font-size:26px}
+.big .row b{font-family:var(--f-num);font-size:26px;white-space:nowrap}
+.big .row span small{display:block;font-size:11px;color:var(--ink-3)}
 .big .row b small{font-size:14px;font-weight:400;margin-left:2px}
 .big .row.main b{color:var(--sun);font-size:32px}
 .basis{font-size:12px;color:var(--ink-3);margin-top:6px}
@@ -86,6 +87,7 @@ a{color:var(--accent)}
 .rates th:first-child,.rates td:first-child{text-align:left}
 .rates td{font-family:var(--f-num)}
 .rates tr.up td{color:var(--warn)}
+.rates td small{font-size:11px}
 .rentcmp{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:14px}
 .tip{padding:12px 14px;border-radius:12px;background:var(--sun-soft);font-size:14px}
 .tip b{display:block;margin-bottom:2px}
@@ -128,7 +130,7 @@ var Q = [
     ["なし",0,"—"],["〜50万円",30,"🎁"],["50〜100万円",75,"🎁"],["100〜150万円",125,"🎁"],["150万円以上",175,"🎁"]]},
   { id:"rent", q:"今の家賃は？", hint:"共益費・駐車場込み。買った後の月々と比べます", opts:[
     ["家賃なし（実家・社宅など）",0,"🏡"],["〜8万円",6.5,"🏢"],["8〜11万円",9.5,"🏢"],["11〜14万円",12.5,"🏢"],["14万円以上",15.5,"🏢"]]},
-  { id:"kids", q:"子どもは何人？（予定も含めて）", hint:"教育費のぶん、毎月の返済に回せる額を少し控えめにします", opts:[
+  { id:"kids", q:"子どもは何人？（予定も含めて）", hint:"教育費が一番多くなる年は、ライフプランのドラフトで計算します", opts:[
     ["0人",0,"🙂"],["1人",1,"👶"],["2人",2,"👶👶"],["3人以上",3,"👨‍👩‍👧‍👦"]]},
   { id:"age", q:"ローンを借りる人の年齢は？", hint:"80歳までに返し終わる期間で計算します（最長35年）", opts:[
     ["〜29歳",27,"🌱"],["30〜34歳",32,"🌿"],["35〜39歳",37,"🌳"],["40〜44歳",42,"🌳"],["45歳以上",47,"🍂"]]},
@@ -148,26 +150,40 @@ function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&
 function PMT(r, m, pv){ if (pv <= 0) return 0; if (r <= 0) return pv / m; return pv * r / (1 - Math.pow(1 + r, -m)); }
 function PV(p, r, m){ if (p <= 0) return 0; if (r <= 0) return p * m; return p * (1 - Math.pow(1 + r, -m)) / r; }
 function r10(v){ return Math.max(0, Math.round(v / 10) * 10); }
+/* 物差しはライフプランのシート（住宅購入ライフプラン）にそろえる：
+   住居費 ＝ ローン返済 ＋ 固定資産税 ＋ 火災保険・修繕積立（戸建）。住居費負担率 ＝ 住居費 ÷ 手取り（ボーナス込みの月平均）。
+   安心ライン 20%・上限 25%（シートの「住居費負担率 25%以内」）。住宅ローン控除は入れない（控除が終わった後の状態で見る）。
+   固定資産税・保険・修繕は詳しい計算（index.html）と同じ概算：物件価格×0.3%÷12 ＋ 月1.8万円。諸費用7%。
+   自己資金は貯金から生活防衛資金（手取りの半年分・最低100万円）を残した額。返済期間は最長35年・80歳で完済 */
+var COST_RATE = 0.07, TAX_RATE = 0.003, KEEP_UP = 1.8;
+function hold(P){ return P * TAX_RATE / 12 + KEEP_UP; }
 function calc(){
   var inc = A.take + A.bonus / 12;                       // ボーナス込みの月平均の手取り
-  var keepEdu = A.kids * 1;                              // 子ども1人につき月1万円を教育費に残す
-  var safePay = Math.max(0, inc * 0.20 - keepEdu);       // 安心ライン：手取りの20%
-  var maxPay = Math.max(0, inc * 0.25 - keepEdu);        // 上限の目安：手取りの25%
   var years = Math.min(35, 80 - A.age);
   var rate = 1.5;                                         // 仮置きの金利（変動1.5%）
   var m = years * 12, r = rate / 100 / 12;
-  var own = Math.max(0, A.cash - Math.max(100, A.take * 6)); // 生活費の半年分（最低100万）は手元に残す
-  var safeLoan = PV(safePay, r, m), maxLoan = PV(maxPay, r, m);
-  var safeP = (safeLoan + own) / 1.07, maxP = (maxLoan + own) / 1.07; // 諸費用7%込み
-  var rows = [rate, rate + 1, rate + 2].filter(function(x, i, a){ return a.indexOf(x) === i; }).map(function(x){ return [x, PMT(x / 100 / 12, m, safeLoan)]; });
-  return { inc:inc, safePay:safePay, maxPay:maxPay, years:years, rate:rate, own:own, safeLoan:safeLoan, safeP:r10(safeP), maxP:r10(maxP), rows:rows };
+  var defense = Math.max(100, A.take * 6);                // 生活防衛資金
+  var own = Math.max(0, A.cash - defense);
+  var loanOf = function(P){ return Math.max(0, P * (1 + COST_RATE) - own); };
+  var costOf = function(P){ return PMT(r, m, loanOf(P)) + hold(P); };   // その価格の住居費（月）
+  var priceAt = function(target){                         // 住居費が target に収まる最大の物件価格（二分探索）
+    var lo = 0, hi = 30000;
+    if (costOf(0) > target) return 0;
+    for (var i = 0; i < 60; i++) { var mid = (lo + hi) / 2; if (costOf(mid) <= target) lo = mid; else hi = mid; }
+    return lo;
+  };
+  var safeHouse = inc * 0.20, maxHouse = inc * 0.25;
+  var safeP = priceAt(safeHouse), maxP = priceAt(maxHouse);
+  var safeLoan = loanOf(safeP), h = hold(safeP);
+  var rows = [rate, rate + 1, rate + 2].map(function(x){ var pay = PMT(x / 100 / 12, m, safeLoan); return [x, pay, (pay + h) / inc]; });
+  return { inc:inc, safeHouse:safeHouse, maxHouse:maxHouse, safePay:rows[0][1], hold:h, years:years, endAge:A.age + years, rate:rate, own:own, defense:defense, safeLoan:safeLoan, safeP:r10(safeP), maxP:r10(maxP), rows:rows };
 }
 /* タイプ＝今の住居費（家賃）が、家計から見た住居費の安心ラインに対してどうか。買う人・買わない人どちらにも同じ物差しで使う */
 var TYPES = {
-  up:   { em:"🟢", nm:"住居費にゆとりあり", buy:"家計から見ると、今の家賃より月々を上げても安心ラインに収まります。上げた分で何をあきらめるかを夫婦で決めておくとブレません。", rent:"今の家賃は、家計から見た安心ラインより低め。浮いている分を、老後と教育費の貯金に回せているかが次のポイントです。" },
-  keep: { em:"🟡", nm:"住居費は目安どおり", buy:"安心ラインの月々は、今の家賃とほぼ同じ。買った後は管理費・修繕・固定資産税のぶん、住居費が家賃より少し増える点に注意。", rent:"今の家賃は、家計から見た安心ラインとほぼ同じ。更新や家賃の値上がり、老後の家賃まで見ておくと安心です。" },
-  down: { em:"🟠", nm:"住居費が少し重め", buy:"安心ラインの月々は、今の家賃より低め。物件価格を抑えるか、自己資金を増やすと、買った後の家計にゆとりが出ます。", rent:"今の家賃は、家計から見た安心ラインより高め。住み替えや更新のタイミングで、住居費を見直す余地があります。" },
-  free: { em:"⚪", nm:"住居費ゼロからのスタート", buy:"今は家賃がないぶん、買った後の月々は丸ごと新しい出費になります。安心ラインの月々で家計が回るか、一度試算を。", rent:"今は家賃がないぶん、住み替えたら住居費は丸ごと新しい出費になります。安心ラインの月々を目安に考えましょう。" }
+  up:   { em:"🟢", nm:"住居費にゆとりあり", buy:"家計から見ると、今の家賃より住居費を上げても安心ラインに収まります。上げた分で何をあきらめるかを夫婦で決めておくとブレません。", rent:"今の家賃は、家計から見た安心ラインより低め。浮いている分を、老後と教育費の貯金に回せているかが次のポイントです。" },
+  keep: { em:"🟡", nm:"住居費は目安どおり", buy:"家計から見た住居費の安心ラインは、今の家賃とほぼ同じ。ローンだけでなく固定資産税・修繕も住居費に入るので、返済額は家賃より低めになります。", rent:"今の家賃は、家計から見た安心ラインとほぼ同じ。更新や家賃の値上がり、老後の家賃まで見ておくと安心です。" },
+  down: { em:"🟠", nm:"住居費が少し重め", buy:"家計から見た住居費の安心ラインは、今の家賃より低め。物件価格を抑えるか、自己資金を増やすと、買った後の家計にゆとりが出ます。", rent:"今の家賃は、家計から見た安心ラインより高め。住み替えや更新のタイミングで、住居費を見直す余地があります。" },
+  free: { em:"⚪", nm:"住居費ゼロからのスタート", buy:"今は家賃がないぶん、買った後の住居費（返済・固定資産税・修繕）は丸ごと新しい出費になります。", rent:"今は家賃がないぶん、住み替えたら住居費は丸ごと新しい出費になります。安心ラインの月々を目安に考えましょう。" }
 };
 var TIPS = {
   budget: ["予算は「借りられる額」ではなく「返せる額」から", "銀行が貸してくれる額は、安心ラインよりずっと大きいことが多いです。上の安心ラインを出発点に、教育費と老後の貯金が回るかで最終決定を。"],
@@ -178,8 +194,8 @@ var TIPS = {
 };
 function typeOf(c){
   if (A.rent === 0) return "free";
-  if (c.safePay >= A.rent + 2) return "up";
-  if (c.safePay >= A.rent - 2) return "keep";
+  if (c.safeHouse >= A.rent + 2) return "up";
+  if (c.safeHouse >= A.rent - 2) return "keep";
   return "down";
 }
 function m1(v){ return (Math.round(v * 10) / 10).toFixed(1); }
@@ -230,41 +246,44 @@ function renderResult(){
   var c = calc(), t = TYPES[typeOf(c)], tip = TIPS[A.worry] || TIPS.budget;
   var buy = A.buy !== "no";
   var rentPct = c.inc > 0 ? Math.round(A.rent / c.inc * 100) : 0;
-  var rentLine = A.rent === 0 ? (buy ? "今は家賃なし。買った後は、この月々が丸ごと新しい出費になります。" : "今は家賃なし。住み替えたら、この月々が丸ごと新しい出費になります。")
-    : "今の家賃（約" + m1(A.rent) + "万円・手取りの" + rentPct + "%）と比べて、安心ラインは <b>" + (c.safePay >= A.rent ? "＋" : "−") + m1(Math.abs(c.safePay - A.rent)) + "万円</b>。";
-  var basis = '手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）の20%を住居費の安心ライン、25%を上限に、子ども1人につき月1万円を教育費に残して計算。';
-  var hl = buy ? { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry] : { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry];
+  var pct = function(x){ return Math.round(x * 100) + "%"; };
+  var rentLine = A.rent === 0 ? (buy ? "今は家賃なし。買った後は、住居費が丸ごと新しい出費になります。" : "今は家賃なし。住み替えたら、住居費が丸ごと新しい出費になります。")
+    : "今の家賃 約" + m1(A.rent) + "万円は、住居費負担率 <b>" + rentPct + "%</b>（安心ライン20%・上限25%）。";
+  var basis = '住居費負担率＝住居費÷手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）。20%を安心ライン、25%を上限として計算。住宅ローン控除は入れていません（控除が終わった後の状態で見ています）。';
+  var kidsTxt = A.kids > 0 ? "子ども" + (A.kids >= 3 ? "3人以上" : A.kids + "人") + "の" : "";
+  var hl = { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry];
   var draft = buy ? [
-    ["① 予算の目安", "安心ライン 約" + man(c.safeP) + "万円／上限 約" + man(c.maxP) + "万円", false],
-    ["② 金利が上がったら", "変動" + m1(c.rate) + "%で月" + m1(c.rows[0][1]) + "万円 → " + m1(c.rows[c.rows.length - 1][0]) + "%なら月" + m1(c.rows[c.rows.length - 1][1]) + "万円", false],
-    ["③ 教育費と重なる年の家計", "子どもの学年ごとに、返済と教育費が重なる年を1年ずつ計算します", true],
-    ["④ 老後まで貯金が減らないか", "95歳まで1年ごとに、貯金の増え方・減り方を並べます", true],
-    ["⑤ 我が家の結論", "物件価格・借入額・返済期間を、あなたの家計に合わせて決めます", true]
+    ["① 予算の目安", "住居費負担率20%で約" + man(c.safeP) + "万円／25%で約" + man(c.maxP) + "万円", false],
+    ["② 金利が上がったら", "変動" + m1(c.rate) + "%で住居費負担率" + pct(c.rows[0][2]) + " → " + m1(c.rows[2][0]) + "%なら" + pct(c.rows[2][2]), false],
+    ["③ " + kidsTxt + "教育費のピーク年", "子どもの学年・公立／私立ごとに、教育費が一番多い年と、その年の家計を計算します", true],
+    ["④ 95歳までの資産の推移", "貯金とNISAが一番少なくなる年と金額、マイナスになる年がないかを確かめます", true],
+    ["⑤ 返済の終わり方と結論", "完済年齢・退職時のローン残高、買った場合と賃貸を続けた場合の比較から、価格と借入を決めます", true]
   ] : [
-    ["① 住居費の目安", "安心ライン 月" + m1(c.safePay) + "万円／上限 月" + m1(c.maxPay) + "万円", false],
-    ["② 今の家賃の重さ", A.rent === 0 ? "今は家賃なし" : "月" + m1(A.rent) + "万円＝手取りの" + rentPct + "%", false],
-    ["③ 教育費と重なる年の家計", "子どもの学年ごとに、家賃と教育費が重なる年を1年ずつ計算します", true],
-    ["④ 老後の家賃をどう払うか", "65歳以降も家賃を払い続けたとき、95歳まで貯金がもつかを並べます", true],
-    ["⑤ 我が家の結論", "賃貸のままか、買うならいくらまでかを、同じ物差しで比べて決めます", true]
+    ["① 住居費の目安", "住居費負担率20%で月" + m1(c.safeHouse) + "万円／25%で月" + m1(c.maxHouse) + "万円", false],
+    ["② 今の家賃の重さ", A.rent === 0 ? "今は家賃なし" : "月" + m1(A.rent) + "万円＝住居費負担率" + rentPct + "%", false],
+    ["③ " + kidsTxt + "教育費のピーク年", "子どもの学年・公立／私立ごとに、教育費が一番多い年と、その年の家計を計算します", true],
+    ["④ 95歳までの資産の推移", "老後も家賃を払い続けたとき、貯金とNISAが一番少なくなる年と金額を確かめます", true],
+    ["⑤ 賃貸か購入かの結論", "賃貸を続けた場合と、買った場合の95歳時点の資産を同じ物差しで比べます", true]
   ];
   var budgetCard = buy
     ? '<section class="card"><h2>家計から見た予算の目安</h2><div class="big">' +
-        '<div class="row main"><span>安心ライン</span><b>' + man(c.safeP) + '<small>万円</small></b></div>' +
-        '<div class="row"><span>上限の目安</span><b>' + man(c.maxP) + '<small>万円</small></b></div>' +
-        '<div class="row"><span>安心ラインの月々</span><b>' + m1(c.safePay) + '<small>万円</small></b></div>' +
-      '</div><p class="rentcmp">' + rentLine + '</p>' +
-      '<p class="basis">' + basis + '変動' + m1(c.rate) + '%・' + c.years + '年・元利均等、自己資金は貯金から生活費の半年分を残した額、諸費用7%込み。</p></section>'
+        '<div class="row main"><span>安心ライン<small>住居費負担率20%</small></span><b>' + man(c.safeP) + '<small>万円</small></b></div>' +
+        '<div class="row"><span>上限の目安<small>住居費負担率25%</small></span><b>' + man(c.maxP) + '<small>万円</small></b></div>' +
+        '<div class="row"><span>安心ラインの住居費</span><b>' + m1(c.safeHouse) + '<small>万円/月</small></b></div>' +
+      '</div><p class="small muted">うちローン返済 月' + m1(c.safePay) + '万円＋固定資産税・保険・修繕 月' + m1(c.hold) + '万円。借入 約' + man(c.safeLoan) + '万円・' + c.years + '年（' + c.endAge + '歳で完済' + (c.endAge > 65 ? '・退職後も返済が残る' : '') + '）。</p>' +
+      '<p class="rentcmp">' + rentLine + '</p>' +
+      '<p class="basis">' + basis + '住居費＝ローン返済＋固定資産税（物件価格の0.3%）＋火災保険・修繕積立（月1.8万円・戸建の目安）。変動' + m1(c.rate) + '%・元利均等。自己資金は貯金から生活防衛資金（手取りの半年分）約' + man(c.defense) + '万円を残した額、諸費用7%。</p></section>'
     : '<section class="card"><h2>家計から見た住居費の目安</h2><div class="big">' +
-        '<div class="row main"><span>住居費の安心ライン</span><b>' + m1(c.safePay) + '<small>万円/月</small></b></div>' +
-        '<div class="row"><span>上限の目安</span><b>' + m1(c.maxPay) + '<small>万円/月</small></b></div>' +
+        '<div class="row main"><span>安心ライン<small>住居費負担率20%</small></span><b>' + m1(c.safeHouse) + '<small>万円/月</small></b></div>' +
+        '<div class="row"><span>上限の目安<small>住居費負担率25%</small></span><b>' + m1(c.maxHouse) + '<small>万円/月</small></b></div>' +
         '<div class="row"><span>今の家賃</span><b>' + m1(A.rent) + '<small>万円/月</small></b></div>' +
       '</div><p class="rentcmp">' + rentLine + '</p>' +
-      '<p class="basis">' + basis + '参考：同じ月々で買うなら、物件価格は約' + man(c.safeP) + '万円まで（変動' + m1(c.rate) + '%・' + c.years + '年・諸費用7%込み）。</p></section>';
+      '<p class="basis">' + basis + '参考：同じ物差しで買うなら、物件価格は約' + man(c.safeP) + '万円まで（変動' + m1(c.rate) + '%・' + c.years + '年・固定資産税・修繕込み）。</p></section>';
   var rateCard = buy
-    ? '<section class="card"><h2>金利が上がったら、月々は？</h2><p class="small muted">安心ラインで約' + man(c.safeLoan) + '万円借りた場合（' + c.years + '年）</p>' +
-      '<table class="rates"><thead><tr><th>金利</th><th>月々の返済</th><th>差</th></tr></thead><tbody>' +
-      c.rows.map(function(x, i){ return '<tr class="' + (i > 0 ? "up" : "") + '"><td>' + m1(x[0]) + '%' + (i === 0 ? "（変動の仮置き）" : "") + '</td><td>' + m1(x[1]) + '万円</td><td>' + (i === 0 ? "—" : "＋" + m1(x[1] - c.rows[0][1]) + "万円") + '</td></tr>'; }).join("") +
-      '</tbody></table><p class="basis">返済額が5年ごとにしか変わらない「5年ルール・125%ルール」は入れていません。ルールがある銀行では、増えた分の一部が後ろへ回ります。</p></section>'
+    ? '<section class="card"><h2>金利が上がったら？</h2><p class="small muted">安心ラインで約' + man(c.safeLoan) + '万円借りた場合（' + c.years + '年）</p>' +
+      '<table class="rates"><thead><tr><th>金利</th><th>返済（月）</th><th>住居費負担率</th></tr></thead><tbody>' +
+      c.rows.map(function(x, i){ return '<tr class="' + (i > 0 ? "up" : "") + '"><td>' + m1(x[0]) + '%' + (i === 0 ? "（仮置き）" : "") + '</td><td>' + m1(x[1]) + '万円' + (i > 0 ? '<br><small>＋' + m1(x[1] - c.rows[0][1]) + '万円</small>' : '') + '</td><td>' + pct(x[2]) + (x[2] > 0.25 ? '<br><small>25%超</small>' : '') + '</td></tr>'; }).join("") +
+      '</tbody></table><p class="basis">返済額が5年ごとにしか変わらない「5年ルール・125%ルール」は入れていません。ルールがある銀行では、増えた分の一部が後ろへ回ります（ライフプランでは計算に入れます）。</p></section>'
     : '';
   $app.innerHTML =
     '<div class="qhead"><span>診断結果</span><b>' + Q.length + '<span class="muted" style="font-size:13px"> / ' + Q.length + '</span></b></div>' +
