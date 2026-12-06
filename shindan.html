@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="8問タップで答えるだけ。家計から見た家の予算の目安と、金利が上がったときの月々を1分で診断。登録なし・送信なし">
-<title>家の予算 タップ診断｜8問・約1分</title>
+<meta name="description" content="住宅購入にあたってのライフプランを、8問タップで1分診断。家計から見た住居費・予算の目安と、金利が上がったときの月々。買わない人は賃貸のままで診断。登録なし・送信なし">
+<title>住宅購入のライフプラン タップ診断｜8問・約1分</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=BIZ+UDPGothic:wght@400;700&display=swap">
 <style>
-/* 家の予算 タップ診断（2026/12/6〜）。1画面1問・タップで次へ。結果は「予算の目安」と「ライフプランのドラフト」。
+/* 住宅購入のライフプラン タップ診断（2026/12/6〜。買わない人は賃貸のままで診断）。1画面1問・タップで次へ。結果は「予算の目安」と「ライフプランのドラフト」。
    入口（Threadsのプロフィール）→ この診断 → 出口2つ（今すぐ詳しく＝ココナラ／まだ検討中＝公式LINE）。詳しい計算は index.html */
 :root{
   --paper:#f3f5f9; --card:#ffffff; --ink:#14243a; --ink-2:#4b5b72; --ink-3:#6b788b;
@@ -120,6 +120,8 @@ var LINE_URL = "";
 
 var KEY = "house-budget-shindan-v1";
 var Q = [
+  { id:"buy", q:"家を買う予定は？", hint:"買わない人も、賃貸のままのライフプランで診断できます", opts:[
+    ["買いたい（探している・これから）","yes","🏠"],["買うか迷っている","maybe","🤔"],["買わない（賃貸で考えたい）","no","🔑"]]},
   { id:"take", q:"世帯の毎月の手取りは？", hint:"夫婦の合計。給与明細の「差引支給額」。ボーナスは次で聞きます", opts:[
     ["〜30万円",25,"💴"],["30〜40万円",35,"💴"],["40〜50万円",45,"💴"],["50〜60万円",55,"💴"],["60万円以上",65,"💴"]]},
   { id:"bonus", q:"ボーナスの手取りは（1年の合計）？", hint:"なければ「なし」でOK", opts:[
@@ -132,10 +134,8 @@ var Q = [
     ["〜29歳",27,"🌱"],["30〜34歳",32,"🌿"],["35〜39歳",37,"🌳"],["40〜44歳",42,"🌳"],["45歳以上",47,"🍂"]]},
   { id:"cash", q:"今の貯金は？", hint:"預金・NISAなどの合計。生活費の半年分は手元に残して計算します", opts:[
     ["〜100万円",50,"🐷"],["100〜300万円",200,"🐷"],["300〜600万円",450,"🐷"],["600〜1,000万円",800,"🐷"],["1,000万円以上",1200,"🐷"]]},
-  { id:"type", q:"金利のタイプは？", hint:"決めていなくても大丈夫です", opts:[
-    ["変動（今の月々を軽く）","v","🌊"],["固定（ずっと同じ金利で安心）","f","🧱"],["まだ決めていない","u","🤔"]]},
   { id:"worry", q:"いちばん気になるのは？", hint:"結果のアドバイスが変わります", opts:[
-    ["いくらまでなら大丈夫か","budget","🧮"],["金利が上がったら払えるか","rate","📈"],["教育費と重なっても回るか","edu","🎓"],["夫婦で意見が合わない","couple","👫"]]}
+    ["住居費はいくらまでなら大丈夫か","budget","🧮"],["金利が上がったら払えるか","rate","📈"],["教育費と重なっても回るか","edu","🎓"],["老後までお金がもつか","old","👴"],["夫婦で意見が合わない","couple","👫"]]}
 ];
 
 var A = {}, step = -1;
@@ -154,24 +154,26 @@ function calc(){
   var safePay = Math.max(0, inc * 0.20 - keepEdu);       // 安心ライン：手取りの20%
   var maxPay = Math.max(0, inc * 0.25 - keepEdu);        // 上限の目安：手取りの25%
   var years = Math.min(35, 80 - A.age);
-  var rate = A.type === "f" ? 2.0 : 1.0;                  // 仮置きの金利（変動・未定 1.0%／固定 2.0%）
+  var rate = 1.5;                                         // 仮置きの金利（変動1.5%）
   var m = years * 12, r = rate / 100 / 12;
   var own = Math.max(0, A.cash - Math.max(100, A.take * 6)); // 生活費の半年分（最低100万）は手元に残す
   var safeLoan = PV(safePay, r, m), maxLoan = PV(maxPay, r, m);
   var safeP = (safeLoan + own) / 1.07, maxP = (maxLoan + own) / 1.07; // 諸費用7%込み
-  var rows = [rate, rate + 1, 3].filter(function(x, i, a){ return a.indexOf(x) === i; }).map(function(x){ return [x, PMT(x / 100 / 12, m, safeLoan)]; });
+  var rows = [rate, rate + 1, rate + 2].filter(function(x, i, a){ return a.indexOf(x) === i; }).map(function(x){ return [x, PMT(x / 100 / 12, m, safeLoan)]; });
   return { inc:inc, safePay:safePay, maxPay:maxPay, years:years, rate:rate, own:own, safeLoan:safeLoan, safeP:r10(safeP), maxP:r10(maxP), rows:rows };
 }
+/* タイプ＝今の住居費（家賃）が、家計から見た住居費の安心ラインに対してどうか。買う人・買わない人どちらにも同じ物差しで使う */
 var TYPES = {
-  up:   { em:"🚀", nm:"家賃より上げても回る型", tx:"今の家賃より月々を上げても、安心ラインの中に収まりそうです。上げた分で何をあきらめるかを夫婦で決めておくと、ブレません。" },
-  keep: { em:"⚖️", nm:"家賃キープ型", tx:"今の家賃と同じくらいの月々が安心ライン。管理費・修繕・固定資産税のぶん、実際の住居費は家賃より少し増える点に注意。" },
-  down: { em:"🛡️", nm:"家賃より軽めが安心型", tx:"安心ラインの月々は今の家賃より低め。物件価格を少し下げるか、自己資金を増やすと、買った後の家計にゆとりが出ます。" },
-  free: { em:"🏡", nm:"いまは住居費ゼロ型", tx:"今は家賃がないぶん、買った後の月々は丸ごと新しい出費になります。安心ラインの月々で、家計が回るか一度試算を。" }
+  up:   { em:"🟢", nm:"住居費にゆとりあり", buy:"家計から見ると、今の家賃より月々を上げても安心ラインに収まります。上げた分で何をあきらめるかを夫婦で決めておくとブレません。", rent:"今の家賃は、家計から見た安心ラインより低め。浮いている分を、老後と教育費の貯金に回せているかが次のポイントです。" },
+  keep: { em:"🟡", nm:"住居費は目安どおり", buy:"安心ラインの月々は、今の家賃とほぼ同じ。買った後は管理費・修繕・固定資産税のぶん、住居費が家賃より少し増える点に注意。", rent:"今の家賃は、家計から見た安心ラインとほぼ同じ。更新や家賃の値上がり、老後の家賃まで見ておくと安心です。" },
+  down: { em:"🟠", nm:"住居費が少し重め", buy:"安心ラインの月々は、今の家賃より低め。物件価格を抑えるか、自己資金を増やすと、買った後の家計にゆとりが出ます。", rent:"今の家賃は、家計から見た安心ラインより高め。住み替えや更新のタイミングで、住居費を見直す余地があります。" },
+  free: { em:"⚪", nm:"住居費ゼロからのスタート", buy:"今は家賃がないぶん、買った後の月々は丸ごと新しい出費になります。安心ラインの月々で家計が回るか、一度試算を。", rent:"今は家賃がないぶん、住み替えたら住居費は丸ごと新しい出費になります。安心ラインの月々を目安に考えましょう。" }
 };
 var TIPS = {
   budget: ["予算は「借りられる額」ではなく「返せる額」から", "銀行が貸してくれる額は、安心ラインよりずっと大きいことが多いです。上の安心ラインを出発点に、教育費と老後の貯金が回るかで最終決定を。"],
   rate:   ["金利が上がったときの月々を、先に見ておく", "上の表のとおり、金利1%の上昇で月々は数万円変わります。変動を選ぶなら「何%まで上がっても払えるか」を契約前に決めておくのがおすすめです。"],
   edu:    ["ローンと教育費が重なる年を確かめる", "教育費のピークは中学〜大学。その年に返済と重なっても貯金が減り続けないか、1年ごとに並べると見えてきます。"],
+  old:    ["老後の住居費まで並べてみる", "持ち家ならローン完済後の修繕と固定資産税、賃貸なら老後の家賃。65歳以降に住居費がいくらかかるかで、今から必要な貯金が変わります。"],
   couple: ["同じ数字を見ながら話す", "夫婦の意見が分かれるのは、見ている数字が違うことがほとんど。この結果を2人で見て、「月々いくらまで」を先に合わせると話が早いです。"]
 };
 function typeOf(c){
@@ -195,9 +197,9 @@ function renderStart(){
   $app.innerHTML =
     '<div class="hero">' +
       '<div class="eyebrow">家を買う前の数字とチェック</div>' +
-      '<h1>家の予算、<b>8問タップ</b>で<br>ざっくり診断</h1>' +
+      '<h1>住宅購入の<br>ライフプランを<br><b>8問タップ</b>で診断</h1>' +
       '<div class="badges"><span>約1分</span><span>タップするだけ</span><span>登録なし</span><span>どこにも送信しない</span></div>' +
-      '<ul class="list"><li>家計から見た<b>安心ライン</b>と<b>上限の目安</b></li><li>金利が上がったときの<b>月々の返済</b></li><li>あなたの<b>ライフプランのドラフト</b></li></ul>' +
+      '<ul class="list"><li>家計から見た<b>住居費の安心ライン</b>と<b>予算の目安</b></li><li>金利が上がったときの<b>月々の返済</b></li><li>あなたの<b>ライフプランのドラフト</b></li><li>買わない人は、<b>賃貸のままのライフプラン</b>で診断</li></ul>' +
       '<button class="start" id="go">診断をはじめる</button>' +
       (done ? '<button class="again" id="last">前回の結果を見る</button>' : '') +
       '<div class="who"><i>🏠</i><span>予算5,000万円で探し始めて、6,760万円の家を49年ローンで契約したパパ・マーシャルが作りました。</span></div>' +
@@ -226,47 +228,59 @@ function renderQ(){
 }
 function renderResult(){
   var c = calc(), t = TYPES[typeOf(c)], tip = TIPS[A.worry] || TIPS.budget;
-  var rateLabel = A.type === "f" ? "固定" : "変動";
-  var rentLine = A.rent === 0 ? "今は家賃なし。買った後は、この月々が丸ごと新しい出費になります。"
-    : "今の家賃（約" + m1(A.rent) + "万円）と比べて、安心ラインの月々は <b>" + (c.safePay >= A.rent ? "＋" : "−") + m1(Math.abs(c.safePay - A.rent)) + "万円</b>。";
-  var hl = { budget:0, rate:1, edu:2, couple:4 }[A.worry];
-  var draft = [
+  var buy = A.buy !== "no";
+  var rentPct = c.inc > 0 ? Math.round(A.rent / c.inc * 100) : 0;
+  var rentLine = A.rent === 0 ? (buy ? "今は家賃なし。買った後は、この月々が丸ごと新しい出費になります。" : "今は家賃なし。住み替えたら、この月々が丸ごと新しい出費になります。")
+    : "今の家賃（約" + m1(A.rent) + "万円・手取りの" + rentPct + "%）と比べて、安心ラインは <b>" + (c.safePay >= A.rent ? "＋" : "−") + m1(Math.abs(c.safePay - A.rent)) + "万円</b>。";
+  var basis = '手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）の20%を住居費の安心ライン、25%を上限に、子ども1人につき月1万円を教育費に残して計算。';
+  var hl = buy ? { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry] : { budget:0, rate:1, edu:2, old:3, couple:4 }[A.worry];
+  var draft = buy ? [
     ["① 予算の目安", "安心ライン 約" + man(c.safeP) + "万円／上限 約" + man(c.maxP) + "万円", false],
-    ["② 金利が上がったら", rateLabel + m1(c.rate) + "%で月" + m1(c.rows[0][1]) + "万円 → 3%なら月" + m1(c.rows[c.rows.length - 1][1]) + "万円", false],
+    ["② 金利が上がったら", "変動" + m1(c.rate) + "%で月" + m1(c.rows[0][1]) + "万円 → " + m1(c.rows[c.rows.length - 1][0]) + "%なら月" + m1(c.rows[c.rows.length - 1][1]) + "万円", false],
     ["③ 教育費と重なる年の家計", "子どもの学年ごとに、返済と教育費が重なる年を1年ずつ計算します", true],
     ["④ 老後まで貯金が減らないか", "95歳まで1年ごとに、貯金の増え方・減り方を並べます", true],
     ["⑤ 我が家の結論", "物件価格・借入額・返済期間を、あなたの家計に合わせて決めます", true]
+  ] : [
+    ["① 住居費の目安", "安心ライン 月" + m1(c.safePay) + "万円／上限 月" + m1(c.maxPay) + "万円", false],
+    ["② 今の家賃の重さ", A.rent === 0 ? "今は家賃なし" : "月" + m1(A.rent) + "万円＝手取りの" + rentPct + "%", false],
+    ["③ 教育費と重なる年の家計", "子どもの学年ごとに、家賃と教育費が重なる年を1年ずつ計算します", true],
+    ["④ 老後の家賃をどう払うか", "65歳以降も家賃を払い続けたとき、95歳まで貯金がもつかを並べます", true],
+    ["⑤ 我が家の結論", "賃貸のままか、買うならいくらまでかを、同じ物差しで比べて決めます", true]
   ];
-  $app.innerHTML =
-    '<div class="qhead"><span>診断結果</span><b>8<span class="muted" style="font-size:13px"> / 8</span></b></div>' +
-    '<div class="bar"><div style="width:100%"></div></div>' +
-    '<div class="type"><div class="lab">あなたは</div><div class="em" aria-hidden="true">' + t.em + '</div><div class="nm">' + t.nm + '</div><p>' + t.tx + '</p></div>' +
-
-    '<section class="card"><h2>家計から見た予算の目安</h2><div class="big">' +
-      '<div class="row main"><span>安心ライン</span><b>' + man(c.safeP) + '<small>万円</small></b></div>' +
-      '<div class="row"><span>上限の目安</span><b>' + man(c.maxP) + '<small>万円</small></b></div>' +
-      '<div class="row"><span>安心ラインの月々</span><b>' + m1(c.safePay) + '<small>万円</small></b></div>' +
-    '</div>' +
-    '<p class="rentcmp">' + rentLine + '</p>' +
-    '<p class="basis">手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）の20%を安心ライン、25%を上限に、子ども1人につき月1万円を教育費に残して計算。' + rateLabel + m1(c.rate) + '%・' + c.years + '年・元利均等、自己資金は貯金から生活費の半年分を残した額、諸費用7%込み。</p></section>' +
-
-    '<section class="card"><h2>金利が上がったら、月々は？</h2><p class="small muted">安心ラインで約' + man(c.safeLoan) + '万円借りた場合（' + c.years + '年）</p>' +
+  var budgetCard = buy
+    ? '<section class="card"><h2>家計から見た予算の目安</h2><div class="big">' +
+        '<div class="row main"><span>安心ライン</span><b>' + man(c.safeP) + '<small>万円</small></b></div>' +
+        '<div class="row"><span>上限の目安</span><b>' + man(c.maxP) + '<small>万円</small></b></div>' +
+        '<div class="row"><span>安心ラインの月々</span><b>' + m1(c.safePay) + '<small>万円</small></b></div>' +
+      '</div><p class="rentcmp">' + rentLine + '</p>' +
+      '<p class="basis">' + basis + '変動' + m1(c.rate) + '%・' + c.years + '年・元利均等、自己資金は貯金から生活費の半年分を残した額、諸費用7%込み。</p></section>'
+    : '<section class="card"><h2>家計から見た住居費の目安</h2><div class="big">' +
+        '<div class="row main"><span>住居費の安心ライン</span><b>' + m1(c.safePay) + '<small>万円/月</small></b></div>' +
+        '<div class="row"><span>上限の目安</span><b>' + m1(c.maxPay) + '<small>万円/月</small></b></div>' +
+        '<div class="row"><span>今の家賃</span><b>' + m1(A.rent) + '<small>万円/月</small></b></div>' +
+      '</div><p class="rentcmp">' + rentLine + '</p>' +
+      '<p class="basis">' + basis + '参考：同じ月々で買うなら、物件価格は約' + man(c.safeP) + '万円まで（変動' + m1(c.rate) + '%・' + c.years + '年・諸費用7%込み）。</p></section>';
+  var rateCard = buy
+    ? '<section class="card"><h2>金利が上がったら、月々は？</h2><p class="small muted">安心ラインで約' + man(c.safeLoan) + '万円借りた場合（' + c.years + '年）</p>' +
       '<table class="rates"><thead><tr><th>金利</th><th>月々の返済</th><th>差</th></tr></thead><tbody>' +
-      c.rows.map(function(x, i){ return '<tr class="' + (i > 0 ? "up" : "") + '"><td>' + m1(x[0]) + '%' + (i === 0 ? "（今の仮置き）" : "") + '</td><td>' + m1(x[1]) + '万円</td><td>' + (i === 0 ? "—" : "＋" + m1(x[1] - c.rows[0][1]) + "万円") + '</td></tr>'; }).join("") +
-      '</tbody></table><p class="basis">返済額が5年ごとにしか変わらない「5年ルール・125%ルール」は入れていません。ルールがある銀行では、増えた分の一部が後ろへ回ります。</p></section>' +
-
+      c.rows.map(function(x, i){ return '<tr class="' + (i > 0 ? "up" : "") + '"><td>' + m1(x[0]) + '%' + (i === 0 ? "（変動の仮置き）" : "") + '</td><td>' + m1(x[1]) + '万円</td><td>' + (i === 0 ? "—" : "＋" + m1(x[1] - c.rows[0][1]) + "万円") + '</td></tr>'; }).join("") +
+      '</tbody></table><p class="basis">返済額が5年ごとにしか変わらない「5年ルール・125%ルール」は入れていません。ルールがある銀行では、増えた分の一部が後ろへ回ります。</p></section>'
+    : '';
+  $app.innerHTML =
+    '<div class="qhead"><span>診断結果</span><b>' + Q.length + '<span class="muted" style="font-size:13px"> / ' + Q.length + '</span></b></div>' +
+    '<div class="bar"><div style="width:100%"></div></div>' +
+    '<div class="type"><div class="lab">あなたの住居費は</div><div class="em" aria-hidden="true">' + t.em + '</div><div class="nm">' + t.nm + '</div><p>' + (buy ? t.buy : t.rent) + '</p></div>' +
+    budgetCard + rateCard +
     '<div class="tip"><b>💡 ' + tip[0] + '</b>' + tip[1] + '</div>' +
-
-    '<section class="card"><h2>ライフプランのドラフト</h2><p class="small muted">①②は今の答えから出せました。③〜⑤は、あなたの家計の数字で計算すると完成します。</p><ul class="draft">' +
+    '<section class="card"><h2>' + (buy ? "住宅購入のライフプラン" : "賃貸のままのライフプラン") + '（ドラフト）</h2><p class="small muted">①②は今の答えから出せました。③〜⑤は、あなたの家計の数字で計算すると完成します。</p><ul class="draft">' +
       draft.map(function(d, i){ return '<li class="' + (d[2] ? "lock " : "") + (i === hl ? "hl" : "") + '"><b>' + d[0] + '</b><span>' + d[1] + '</span></li>'; }).join("") +
     '</ul></section>' +
-
     '<section class="cta">' +
       (COCONALA_URL ? '<a class="btn primary" href="' + COCONALA_URL + '" target="_blank" rel="noopener">このドラフトを完成させる<small>ライフプラン作成（ココナラで受付）</small></a>'
                     : '<span class="btn primary soon">このドラフトを完成させる<small>ライフプラン作成の受付は準備中です</small></span>') +
       (LINE_URL ? '<a class="btn line" href="' + LINE_URL + '" target="_blank" rel="noopener">まだ検討中なら、LINEで受け取る<small>金利が動いたら、我が家の返済額と一緒にお知らせ</small></a>'
                 : '<span class="btn line soon">まだ検討中なら、LINEで受け取る<small>公式LINEは準備中です</small></span>') +
-      '<a class="btn" href="./">数字を入れて、もっと詳しく計算する（無料）<small>手取り・支出・貯金を入れて、買った後に毎月いくら残るかまで</small></a>' +
+      '<a class="btn" href="./">数字を入れて、もっと詳しく計算する（無料）<small>手取り・支出・貯金を入れて、毎月いくら残るかまで</small></a>' +
       '<button class="again" id="again">もう一度診断する</button>' +
     '</section>' + foot();
   document.getElementById("again").onclick = function(){ A = {}; save(); step = 0; render(); };
