@@ -91,6 +91,7 @@ a{color:var(--accent)}
 .rentcmp{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:14px}
 .caution{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:14px;font-weight:700}
 .relief{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-size:14px;font-weight:700}
+.years35{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);font-size:13px}
 .why{margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
 .why summary{font-weight:700;cursor:pointer;color:var(--accent)}
 .why p{margin-top:6px;font-size:13px;color:var(--ink-2)}
@@ -401,6 +402,7 @@ function renderResult(){
       '<p class="small muted">うちローン返済 月' + m1(c.first) + '万円（借入 約' + man(c.loan) + '万円・' + c.years + '年・' + c.endAge + '歳で完済' + (c.endAge > 65 ? '・退職後も返済が残る' : '') + '）＋固定資産税・保険・修繕 月' + m1(c.hold) + '万円。</p>' +
       '<p class="rentcmp">' + rentLine + '<br>目安の価格で買うと、住居費負担率が一番高くなるのは' + c.at + '年目で ' + pct(c.worst) + '。</p>' +
       '<p class="relief">💡 住宅ローン控除は考慮していないので、実際はもう少しゆとりがあると思います。</p>' + WHY25 +
+      '<p class="years35">📅 返済期間は35年で計算しています。期間を延ばすと月々は下がりますが、利息と完済年齢が増え、借りられる額が大きく見えるためです。35年を超えるローンは、繰上返済や貯蓄の計画まで考えている人向けです。</p>' +
       '<p class="basis">本番のライフプランと同じ物差しで計算：住居費負担率＝（ローン返済＋固定資産税＋保険＋修繕）÷手取り（ボーナス込みの月平均 約' + m1(c.inc) + '万円）。金利が基本シナリオ（1.5%→1.75%→2.0%）で上がっても、毎年の住居費負担率が25%以内に収まる価格。手取りは毎年1%上昇、住宅ローン控除は入れていません。固定資産税は物件価格の0.26%、火災保険 年3万円、修繕積立 月1万円、諸費用7%（借入に含める）、自己資金は貯金から生活防衛資金 約' + man(c.defense) + '万円を残した額。</p></section>'
     : '<section class="card"><h2>家計から見た住居費の目安</h2><div class="big">' +
         '<div class="row main"><span>目安<small>住居費負担率25%以内</small></span><b>' + m1(c.line) + '<small>万円/月</small></b></div>' +
